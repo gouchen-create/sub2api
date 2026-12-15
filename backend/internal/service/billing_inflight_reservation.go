@@ -488,13 +488,27 @@ func inflightBillingModelCandidates(ctx context.Context, deps inflightEstimateDe
 	return primary, fallbacks, upstreamInput
 }
 
-func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, image float64) {
+// rates 返回本次请求适用的（token 倍率, 图片按次倍率）。
+//
+// 倍率解析必须走「逐模型倍率优先、否则分组统一倍率」的唯一入口
+// Group.EffectiveRateMultiplier，与计费侧（openai_gateway_usage / gateway_usage_billing
+// 里的 rateMultiplierModelFor + EffectiveRateMultiplier）保持同一口径。
+//
+// 为什么必须同口径：计费按逐模型折扣收钱，预留却按分组统一倍率估价时，单请求预留会被
+// 放大 (1/折扣) 倍。2026-12-15 线上实例（分组 OpenAI 统一倍率 1.0、
+// gpt-5.6-sol 逐模型 0.01、gpt-5.5 0.05）：一条 64KB 的 Codex 请求被估成 $0.2295
+// （同模型实际实付约 $0.001），三条并发就把用户 $0.83 的余额在途占满，
+// 用户明明有余额却收到 403 insufficient balance。
+//
+// model 传「计费侧首选倍率模型名」= 请求模型（与 rateMultiplierModelFor 的第一优先级一致）；
+// 空串或未配置逐模型倍率时退化为分组统一倍率，与改动前行为完全一致。
+func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey, model string) (text, image float64) {
 	rate := 1.0
 	if d.cfg != nil && d.cfg.Default.RateMultiplier > 0 {
 		rate = d.cfg.Default.RateMultiplier
 	}
 	if apiKey != nil && apiKey.GroupID != nil && apiKey.Group != nil {
-		rate = apiKey.Group.RateMultiplier
+		rate = apiKey.Group.EffectiveRateMultiplier(model)
 		if d.userGroupRate != nil && apiKey.User != nil {
 			rate = d.userGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate)
 		}
@@ -643,9 +657,11 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 		// 非计量请求（媒体状态查询、custom-voices 等）：无需预留，也不算「无法定价」。
 		return 0, true
 	}
-	textRate, imageRate := d.rates(ctx, apiKey)
+	// 倍率按请求模型解析（逐模型倍率优先），与计费侧取值顺序一致：
+	// 计费按用户请求的模型名配折扣，预留也必须按同一模型名估价。
+	textRate, imageRate := d.rates(ctx, apiKey, req.Model)
 	if textRate <= 0 && imageRate <= 0 {
-		// 免费分组：不计费，也无需预留。
+		// 免费分组（或该模型倍率被显式配成 0）：不计费，也无需预留。
 		return 0, true
 	}
 	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite

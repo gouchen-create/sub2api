@@ -142,6 +142,52 @@ func TestInflightEstimate_GroupPerRequestPricing(t *testing.T) {
 	require.InDelta(t, (1000*in+500*out)*2, est, 1e-12)
 }
 
+// 回归（2026-12-15 线上事故）：在途预留的估价必须套「逐模型倍率」，与计费侧同口径。
+//
+// 事故现场：分组「OpenAI」统一倍率 1.0、gpt-5.6-sol 逐模型倍率 0.01。一条 64KB 的 Codex
+// 请求被按 1.0 估成 $0.2295（同模型实际实付约 $0.001），三路并发就把用户 $0.83 余额的
+// 在途预留占满，用户明明有余额却收到 403 insufficient balance。
+func TestInflightEstimate_UsesPerModelRateMultiplier(t *testing.T) {
+	groupID := int64(70)
+	in, out := 4e-6, 2e-5
+	// 用合成模型名，保证价格只可能来自分组定价（不会误命中内置价目表）。
+	const model = "synthetic-per-model-rate"
+	group := &Group{
+		ID: groupID, Platform: PlatformOpenAI, RateMultiplier: 1,
+		ModelPricing: []ChannelModelPricing{
+			{Models: []string{model}, BillingMode: BillingModeToken, InputPrice: &in, OutputPrice: &out},
+		},
+		ModelRateMultipliers: map[string]float64{model: 0.01},
+	}
+	svc := newInflightEstimateGateway(t, nil)
+	apiKey := &APIKey{User: &User{ID: 1}, GroupID: &groupID, Group: group}
+	// body 65640 字节 → 16410 输入 token；未带 max_tokens → 取 fixture 的默认输出 1000。
+	req := InflightEstimateRequest{Model: model, BodyBytes: 65640}
+	wantTokens := 16410*in + 1000*out
+
+	est, priced := svc.EstimateInflightReservation(context.Background(), apiKey, req)
+	require.True(t, priced)
+	require.InDelta(t, wantTokens*0.01, est, 1e-12, "命中逐模型倍率时按 0.01 估价")
+
+	// 没有逐模型配置时仍退回分组统一倍率 —— 改动前后行为一致。
+	group.ModelRateMultipliers = nil
+	base, priced := svc.EstimateInflightReservation(context.Background(), apiKey, req)
+	require.True(t, priced)
+	require.InDelta(t, wantTokens, base, 1e-12)
+	require.InDelta(t, 100, base/est, 1e-9, "0.01 折扣的模型不能被按 1.0 估价（差 100 倍）")
+
+	// 用户专属倍率优先级最高：不能被逐模型倍率盖掉（计费侧同序）。
+	group.ModelRateMultipliers = map[string]float64{model: 0.01}
+	override := 0.005
+	svc.userGroupRateResolver = newUserGroupRateResolver(
+		&userGroupRateResolverRepoStub{rate: &override},
+		gocache.New(time.Minute, 0), time.Minute, nil, "service.test",
+	)
+	est, priced = svc.EstimateInflightReservation(context.Background(), apiKey, req)
+	require.True(t, priced)
+	require.InDelta(t, wantTokens*0.005, est, 1e-12, "用户专属倍率覆盖逐模型倍率")
+}
+
 func TestInflightEstimate_UnpricedIsReportedAndNonMeteredIsNot(t *testing.T) {
 	svc := newInflightEstimateGateway(t, nil)
 	apiKey := &APIKey{User: &User{ID: 1}}
