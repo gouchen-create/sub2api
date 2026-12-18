@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/shopspring/decimal"
 )
 
@@ -411,39 +412,87 @@ func profitLossChannels(set map[int]struct{}, max int) string {
 	return strings.Join(parts, "、")
 }
 
-// loadProfitExcludedUserIDs 读「不计入盈亏」名单（内部人员），供告警侧复用同一份口径。
+// loadProfitExcludedUserIDs 返回「不需要亏损告警」的用户集合，供告警侧复用。
 //
-// 直接读 settings 而不是依赖 UsageProfitExclusionService：OpsService 已经持有
-// settingRepo，多引一个服务只会多一条构造顺序依赖；读的是同一个键
-// （UsageProfitExcludeStateKey），口径不会漂移。
-// 读失败返回 nil＝不排除任何人：宁可多报一条内部人员的假亏损，也不要因为一次
-// settings 抖动把真实客户的亏损静默掉。
+// 两部分，合并成一份缓存（30 秒）：
+//  1. **内部/测试账号名单**（usage_profit_exclude_user_ids）—— 与「不计入盈亏」
+//     那份完全同一份数据。注意它存在 reconciliation_sync_state 表里，**不是**
+//     settings 表：2026-12-18 第一版读错表（settings），结果是名单永远为空、
+//     每个人的亏损都报，并且每 30 秒刷一条 SETTING_NOT_FOUND。
+//  2. **管理员**（users.role = 'admin'）—— 主人 2026-12-18 明确要求「只要真实
+//     用户，管理员和测试账号不需要提示」。管理员的余额是手工调的，报出来是假警。
+//     这一条按角色实时判定，不依赖有人记得把新管理员手动加进名单。
+//
+// 两处读取各自失败时都只记一条日志并继续用另一部分：宁可多报一条假亏损，
+// 也不要因为一次读抖动把真实客户的亏损静默掉。
 func (s *OpsService) loadProfitExcludedUserIDs(ctx context.Context) map[int64]struct{} {
-	if s == nil || s.settingRepo == nil {
+	if s == nil {
 		return nil
 	}
-	raw, err := s.settingRepo.GetValue(ctx, UsageProfitExcludeStateKey)
-	if err != nil {
-		logger.LegacyPrintf(opsProfitLossLogComponent, "profit_exclusion_read_failed: err=%v", err)
-		return nil
-	}
-	raw = strings.TrimSpace(raw)
-	if raw == "" || raw == "[]" {
-		return nil
-	}
-	var ids []int64
-	if err := json.Unmarshal([]byte(raw), &ids); err != nil {
-		logger.LegacyPrintf(opsProfitLossLogComponent, "profit_exclusion_parse_failed: err=%v", err)
-		return nil
-	}
-	out := make(map[int64]struct{}, len(ids))
-	for _, id := range ids {
-		if id > 0 {
-			out[id] = struct{}{}
+	out := make(map[int64]struct{}, 8)
+
+	if s.profitExclusionStateRepo != nil {
+		raw, err := s.profitExclusionStateRepo.Get(ctx, UsageProfitExcludeStateKey)
+		if err != nil {
+			logger.LegacyPrintf(opsProfitLossLogComponent, "profit_exclusion_read_failed: err=%v", err)
+		} else if raw = strings.TrimSpace(raw); raw != "" && raw != "[]" {
+			var ids []int64
+			if err := json.Unmarshal([]byte(raw), &ids); err != nil {
+				logger.LegacyPrintf(opsProfitLossLogComponent, "profit_exclusion_parse_failed: err=%v", err)
+			} else {
+				for _, id := range ids {
+					if id > 0 {
+						out[id] = struct{}{}
+					}
+				}
+			}
 		}
 	}
+
+	for _, id := range s.listAdminUserIDs(ctx) {
+		out[id] = struct{}{}
+	}
+
 	if len(out) == 0 {
 		return nil
 	}
 	return out
+}
+
+// listAdminUserIDs 列出全部未删除的管理员 ID。
+//
+// 分页拉取（复用 ops 里同一个页大小），并且硬上限 1000 页：管理员数量是个位数，
+// 万一这里因为过滤条件写错变成全表翻页，宁可放弃这次判定（返回已拿到的部分）
+// 也不能把后台打满。
+func (s *OpsService) listAdminUserIDs(ctx context.Context) []int64 {
+	if s.userRepo == nil {
+		return nil
+	}
+	out := make([]int64, 0, 4)
+	page := 1
+	for {
+		users, pageInfo, err := s.userRepo.ListWithFilters(ctx, pagination.PaginationParams{
+			Page:     page,
+			PageSize: opsAccountsPageSize,
+		}, UserListFilters{
+			Role: RoleAdmin,
+		})
+		if err != nil {
+			logger.LegacyPrintf(opsProfitLossLogComponent, "profit_admin_list_failed: err=%v", err)
+			return out
+		}
+		for i := range users {
+			if users[i].ID > 0 {
+				out = append(out, users[i].ID)
+			}
+		}
+		if len(users) == 0 || (pageInfo != nil && int64(len(out)) >= pageInfo.Total) || len(users) < opsAccountsPageSize {
+			return out
+		}
+		page++
+		if page > 1000 {
+			logger.LegacyPrintf(opsProfitLossLogComponent, "profit_admin_list_aborted: too many pages")
+			return out
+		}
+	}
 }

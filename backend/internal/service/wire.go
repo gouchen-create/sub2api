@@ -774,6 +774,7 @@ func ProvideOpsService(
 	settingService *SettingService,
 	authCacheInvalidationWorker *AuthCacheInvalidationWorker,
 	apiKeyService *APIKeyService,
+	profitExclusionStateRepo ReconciliationSyncStateRepository,
 ) *OpsService {
 	svc := NewOpsService(
 		opsRepo,
@@ -788,6 +789,7 @@ func ProvideOpsService(
 		antigravityGatewayService,
 		systemLogSink,
 	)
+	svc.SetProfitExclusionStateRepo(profitExclusionStateRepo)
 	if settingService != nil {
 		svc.SetOpenAIQuotaAutoPauseSettingsSink(settingService.SetOpenAIQuotaAutoPauseSettings)
 		// Optional warm-up so the first scheduled request after process start observes

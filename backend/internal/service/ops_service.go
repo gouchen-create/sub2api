@@ -73,6 +73,11 @@ type OpsService struct {
 	// 主人 2026-12-17 明确要求「不要阈值，亏就报」。
 	profitLossNotifier *opsProfitLossNotifier
 
+	// profitExclusionStateRepo 是「不计入盈亏」名单真正的存放处
+	// （reconciliation_sync_state 表，不是 settings 表）。由 wire 注入；
+	// nil 时名单按空处理（宁可多报，不静默漏报真实客户）。
+	profitExclusionStateRepo ReconciliationSyncStateRepository
+
 	// cleanupReloader 由 wire 在 OpsCleanupService 构造完成后通过 SetCleanupReloader 注入。
 	// 解耦避免 OpsService -> OpsCleanupService 的硬依赖（cleanup 也读 settings，会循环）。
 	cleanupReloader CleanupReloader
@@ -156,6 +161,15 @@ func NewOpsService(
 	svc.initRuntimeSettings(context.Background())
 	svc.applyRuntimeLogConfigOnStartup(context.Background())
 	return svc
+}
+
+// SetProfitExclusionStateRepo 注入「不计入盈亏」名单所在的键值表仓储。
+// 由 ProvideOpsService 调用；独立 setter 是为了不破坏 NewOpsService 的既有调用方。
+func (s *OpsService) SetProfitExclusionStateRepo(repo ReconciliationSyncStateRepository) {
+	if s == nil {
+		return
+	}
+	s.profitExclusionStateRepo = repo
 }
 
 func (s *OpsService) RequireMonitoringEnabled(ctx context.Context) error {
