@@ -67,6 +67,12 @@ type OpsService struct {
 	// 走内存合并 + 限速，网络请求不在错误日志写入路径上做。
 	feishuNotifier *opsFeishuNotifier
 
+	// profitLossNotifier 把「这笔请求在亏钱」按用户合并后推飞书
+	// （见 ops_feishu_profit_alert.go）。与 feishuNotifier 共用同一份 webhook 配置，
+	// 但**不接受** min_severity / batching_window 的过滤：亏损没有 HTTP 状态码，
+	// 主人 2026-12-17 明确要求「不要阈值，亏就报」。
+	profitLossNotifier *opsProfitLossNotifier
+
 	// cleanupReloader 由 wire 在 OpsCleanupService 构造完成后通过 SetCleanupReloader 注入。
 	// 解耦避免 OpsService -> OpsCleanupService 的硬依赖（cleanup 也读 settings，会循环）。
 	cleanupReloader CleanupReloader
@@ -143,6 +149,10 @@ func NewOpsService(
 		systemLogSink:             systemLogSink,
 	}
 	svc.feishuNotifier = newOpsFeishuNotifier(svc.GetFeishuNotificationConfig)
+	svc.profitLossNotifier = newOpsProfitLossNotifier(
+		svc.GetFeishuNotificationConfig,
+		svc.loadProfitExcludedUserIDs,
+	)
 	svc.initRuntimeSettings(context.Background())
 	svc.applyRuntimeLogConfigOnStartup(context.Background())
 	return svc

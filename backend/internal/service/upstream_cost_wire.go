@@ -30,12 +30,17 @@ func ProvideUpstreamCostCollector(
 	lockCache LeaderLockCache,
 	db *sql.DB,
 	cfg *config.Config,
+	profitAlerts ProfitLossReporter,
 ) *UpstreamCostCollector {
 	collectorCfg := UpstreamCostCollectorConfig{
 		Enabled:       cfg.Reconciliation.Enabled,
 		SweepSchedule: upstreamCostDefaultSweepSchedule,
 	}
 	svc := NewUpstreamCostService(repo, client, settings, collectorCfg)
+	// 「亏钱就报」挂在这里而不是各调用点：取数是全站唯一会产出
+	// 「这笔赚还是亏」的结论的地方（见 ops_feishu_profit_alert.go 顶部）。
+	// profitAlerts 为 nil 时整条旁路关闭，取数行为完全不变。
+	svc.SetProfitLossReporter(profitAlerts)
 	collector := NewUpstreamCostCollector(svc, collectorCfg)
 	collector.SetLeaderLock(lockCache, db)
 	collector.Start()

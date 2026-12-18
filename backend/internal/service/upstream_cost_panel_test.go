@@ -41,6 +41,10 @@ type upstreamCostRepoStub struct {
 	// 绝大多数用例不关心它，默认零值即可安全跳过（list 返回空）。
 	opsBackfill []OpsSupplierBackfill
 	opsResolved map[int64]OpsSupplierBackfillResult
+
+	// settle 让用例伪造「成本落库后这笔的盈亏要素」。为 nil 时回零值
+	// （收入 0 / 成本 0 不构成亏损），既有用例因此完全不受亏损告警影响。
+	settle func(usageLogID int64, value UpstreamCostValue) UpstreamCostSettlement
 }
 
 // OpsSupplierBackfillResult 记录一次回填写入，供断言使用。
@@ -71,11 +75,16 @@ func (r *upstreamCostRepoStub) ListUpstreamCostPending(
 
 func (r *upstreamCostRepoStub) ResolveUpstreamCost(
 	_ context.Context, usageLogID int64, value UpstreamCostValue, _ time.Time,
-) error {
+) (UpstreamCostSettlement, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.resolved[usageLogID] = value
-	return nil
+	// 默认回零值：收入 0 / 成本 0 不构成亏损，所以既有用例（不关心告警的）
+	// 不会因为这条旁路多出任何行为。要测告警的用例显式设置 settle。
+	if r.settle == nil {
+		return UpstreamCostSettlement{}, nil
+	}
+	return r.settle(usageLogID, value), nil
 }
 
 func (r *upstreamCostRepoStub) RetryUpstreamCost(_ context.Context, usageLogID int64) error {

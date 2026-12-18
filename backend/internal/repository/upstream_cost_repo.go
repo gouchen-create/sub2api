@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/shopspring/decimal"
 )
 
 // upstreamCostRepo 是上游成本取数任务在使用记录表上的读写实现。
@@ -103,25 +104,52 @@ SET upstream_cost_original   = $2,
     upstream_supplier_name   = $8,
     upstream_channel_id      = $9,
     upstream_target_channel_id = $10
-WHERE id = $1`
+WHERE id = $1
+RETURNING user_id,
+          COALESCE(model, '')                        AS model,
+          COALESCE(upstream_channel_id, 0)           AS upstream_channel_id,
+          COALESCE(actual_cost, 0)::text             AS actual_cost,
+          COALESCE(upstream_cost_original, 0)::text  AS upstream_cost_original`
 
+// 回传的四列就是「这笔到底赚还是亏」的全部输入：
+//   - user_id      亏损告警按用户整合的键；
+//   - model        消息里点明是哪条链路；
+//   - actual_cost  本站向用户收的钱（收入口径）；
+//   - upstream_cost_original  刚写下去的上游真实扣费（成本口径）。
+// 金额走 ::text 而不是 float：这两列是 NUMERIC，转 float 会引入二进制浮点的尾差，
+// 而「亏 1e-18」和「打平」在告警判据上是相反的结论。
+//
 // ResolveUpstreamCost 实现 service.UpstreamCostRepository。
 func (r *upstreamCostRepo) ResolveUpstreamCost(
 	ctx context.Context,
 	usageLogID int64,
 	value service.UpstreamCostValue,
 	at time.Time,
-) error {
+) (service.UpstreamCostSettlement, error) {
+	var settlement service.UpstreamCostSettlement
 	if r == nil || r.db == nil {
-		return nil
+		return settlement, nil
 	}
-	if _, err := r.db.ExecContext(ctx, upstreamCostResolveQuery,
+	row := r.db.QueryRowContext(ctx, upstreamCostResolveQuery,
 		usageLogID, value.Original, value.Currency, at,
 		value.FirstTokenMs, value.UpstreamDurationMs,
-		value.SupplierID, value.SupplierName, value.ChannelID, value.TargetChannelID); err != nil {
-		return fmt.Errorf("resolve upstream cost: %w", err)
+		value.SupplierID, value.SupplierName, value.ChannelID, value.TargetChannelID)
+
+	var revenueText, costText string
+	if err := row.Scan(&settlement.UserID, &settlement.Model, &settlement.ChannelID, &revenueText, &costText); err != nil {
+		return service.UpstreamCostSettlement{}, fmt.Errorf("resolve upstream cost: %w", err)
 	}
-	return nil
+	revenue, err := decimal.NewFromString(revenueText)
+	if err != nil {
+		return service.UpstreamCostSettlement{}, fmt.Errorf("resolve upstream cost: parse actual_cost %q: %w", revenueText, err)
+	}
+	cost, err := decimal.NewFromString(costText)
+	if err != nil {
+		return service.UpstreamCostSettlement{}, fmt.Errorf("resolve upstream cost: parse upstream_cost_original %q: %w", costText, err)
+	}
+	settlement.Revenue = revenue
+	settlement.Cost = cost
+	return settlement, nil
 }
 
 // upstreamCostRetryQuery 记一次「查了但没有」。

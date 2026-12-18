@@ -91,6 +91,30 @@ type UpstreamCostValue struct {
 	TargetChannelID *int
 }
 
+// UpstreamCostSettlement 是一条使用记录「结账之后」的盈亏要素。
+//
+// 由 ResolveUpstreamCost 的 `UPDATE ... RETURNING` 一并带回，刻意**不**再查一次库：
+// 成本落库是本站唯一能得出「这笔到底赚还是亏」的时刻（在此之前成本是空值，
+// 页面上也只能显示「—」），所以结论必须与写入同源、同时、同一次往返。
+//
+// 金额一律是上游原币（A6 为 USD），与 usage_logs.actual_cost 同币种，
+// 直接相减即毛利 —— 不做任何汇率换算（见 248 号迁移）。
+//
+// UserID 为 0 表示仓储没返回（自定义实现/测试桩），调用方应视为「不知道归谁」
+// 并跳过告警，而不是把 0 号用户报出来。
+type UpstreamCostSettlement struct {
+	// UserID 这笔请求的归属用户，也是亏损告警的整合键。
+	UserID int64
+	// Model 请求的公开模型名。
+	Model string
+	// ChannelID 上游实际计费渠道；0 表示上游账单没回传渠道。
+	ChannelID int
+	// Revenue 本站向用户收的钱（usage_logs.actual_cost）。
+	Revenue decimal.Decimal
+	// Cost 上游真实扣费（usage_logs.upstream_cost_original，本次刚写入的值）。
+	Cost decimal.Decimal
+}
+
 // UpstreamCostPending 是一条「该去查成本」的使用记录。
 type UpstreamCostPending struct {
 	// UsageLogID 使用记录主键。
@@ -116,8 +140,14 @@ type UpstreamCostRepository interface {
 	//   - 记账时刻早于 now-firstDelay（账单落库需要时间，太早查是白跑）；
 	//   - 已尝试次数小于 maxAttempts（用尽后不再占用队列）。
 	ListUpstreamCostPending(ctx context.Context, now time.Time, firstDelay time.Duration, maxAttempts int, limit int) ([]UpstreamCostPending, error)
-	// ResolveUpstreamCost 记录取到的成本（同时把 fetched_at 写上有值，即「已取到」）。
-	ResolveUpstreamCost(ctx context.Context, usageLogID int64, value UpstreamCostValue, at time.Time) error
+	// ResolveUpstreamCost 记录取到的成本（同时把 fetched_at 写上有值，即「已取到」），
+	// 并把这条记录结账后的盈亏要素回传。
+	//
+	// 为什么回传而不是让调用方再查一次：亏损告警的判据（收入 vs 成本）恰好就是
+	// 这条 UPDATE 写下去的那个值，`RETURNING` 让「写入」和「得出盈亏结论」成为
+	// 同一个原子动作 —— 既省一次往返，也不会出现「成本写了、告警却读到旧值」。
+	// 实现方没能力返回时给零值即可：收入 0/成本 0 不构成亏损，告警自然不发。
+	ResolveUpstreamCost(ctx context.Context, usageLogID int64, value UpstreamCostValue, at time.Time) (UpstreamCostSettlement, error)
 	// RetryUpstreamCost 记一次「查了但没有」：尝试次数加一。
 	// 次数达到上限后，该记录自然不再进入待查队列，在报表上呈现为「未取到」。
 	RetryUpstreamCost(ctx context.Context, usageLogID int64) error
@@ -244,6 +274,22 @@ type UpstreamCostService struct {
 	client   *A6Client
 	settings *ReconciliationA6SettingsService
 	cfg      UpstreamCostCollectorConfig
+
+	// profitAlerts 是「亏钱就报」的接收端（见 ops_feishu_profit_alert.go）。
+	// 由 wire 注入 OpsService；为 nil 时本功能整条旁路关闭，取数行为完全不变。
+	profitAlerts ProfitLossReporter
+}
+
+// SetProfitLossReporter 注入亏损告警接收端。
+//
+// 用 setter 而不是加构造参数：ProvideUpstreamCostCollector 已经在 wire 图里，
+// 加参数会牵动整个取数链的构造顺序；而这是一个**纯旁路**依赖——没有它，
+// 取数照常跑，只是不发告警。构造期不做 IO 的约定也照旧。
+func (s *UpstreamCostService) SetProfitLossReporter(reporter ProfitLossReporter) {
+	if s == nil {
+		return
+	}
+	s.profitAlerts = reporter
 }
 
 // NewUpstreamCostService 创建取数服务。构造阶段不做任何 IO。
@@ -401,13 +447,38 @@ func (s *UpstreamCostService) resolveOne(ctx context.Context, item *UpstreamCost
 		ChannelID:          bill.ChannelID,
 		TargetChannelID:    bill.TargetChannelID,
 	}
-	if err := s.repo.ResolveUpstreamCost(ctx, item.UsageLogID, value, time.Now().UTC()); err != nil {
+	settlement, err := s.repo.ResolveUpstreamCost(ctx, item.UsageLogID, value, time.Now().UTC())
+	if err != nil {
 		result.Failed++
 		logger.LegacyPrintf(upstreamCostLogComponent,
 			"upstream_cost_write_failed: usage_log_id=%d err=%v", item.UsageLogID, err)
 		return
 	}
 	result.Resolved++
+	// 成本刚落库 = 这笔到底赚还是亏刚刚第一次可知。亏损告警挂在这里而不是挂在
+	// 定时任务上，就是为了「结论一出来就报」（见 ops_feishu_profit_alert.go 顶部）。
+	s.reportProfitLoss(ctx, settlement)
+}
+
+// reportProfitLoss 把结账结果交给亏损告警器。best-effort：
+// 告警是旁路，任何情况下都不能影响成本对账。
+func (s *UpstreamCostService) reportProfitLoss(ctx context.Context, settlement UpstreamCostSettlement) {
+	if s == nil || s.profitAlerts == nil || settlement.UserID <= 0 {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			logger.LegacyPrintf(upstreamCostLogComponent,
+				"profit_loss_report_panic: usage_user=%d recovered=%v", settlement.UserID, r)
+		}
+	}()
+	s.profitAlerts.ReportProfitLoss(ctx, ProfitLossAlert{
+		UserID:    settlement.UserID,
+		Model:     settlement.Model,
+		ChannelID: settlement.ChannelID,
+		Revenue:   settlement.Revenue,
+		Cost:      settlement.Cost,
+	})
 }
 
 // bumpAttempts 记一次「查了但没有」；写库失败只记日志，不影响同轮其它记录。
