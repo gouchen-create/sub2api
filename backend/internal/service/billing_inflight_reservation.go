@@ -398,6 +398,39 @@ type inflightEstimateDeps struct {
 	// 仅在首选/渠道候选均无法定价（或 composite 分组）时才调用；实现只读调度器快照，
 	// 不在请求路径上直接查库，也不按模型名缓存（内存不随请求模型名增长）。
 	accountMappedModels func(ctx context.Context, apiKey *APIKey, model string) []string
+	// resolveSystemDefaultRoute 解析「全部分组」这次请求会落到哪条成员线，
+	// 与计费侧 systemDefaultMemberGroupForBillingForAccount 同源同序。
+	// nil / 解析失败 / ctx 里没有成员清单时退化为「全部分组自己的统一倍率」。
+	resolveSystemDefaultRoute func(ctx context.Context, umbrella *Group, options SystemDefaultRoutingOptions, model string) (*SystemDefaultMemberRoute, error)
+}
+
+// effectiveRateMultiplier 返回「这个分组对这个模型」的实际倍率。
+//
+// 普通分组直接取 EffectiveRateMultiplier（逐模型倍率优先，否则分组统一倍率）。
+// 「全部分组」要多走一步：它自己身上只有统一倍率（线上是 1，且没有逐模型配置），
+// 真正的价格挂在成员分组上（例：7 号 OpenAI 的 gpt-6.2-sol=0.02）；
+// 计费侧由 systemDefaultMemberGroupForBillingForAccount 先认出服务账号属于哪条成员线，
+// 再按「成员分组的倍率 × 全部分组自己的倍率」收钱。
+// 准入这里按同一顺序先解析路由，取首选成员线（默认策略是低倍率优先，也就是实际最可能服务的那条）。
+//
+// 只在 ctx 已带成员清单（认证中间件写入）时才解析，避免在请求热路径上多查一次库。
+func (d inflightEstimateDeps) effectiveRateMultiplier(ctx context.Context, group *Group, model string) float64 {
+	if group == nil {
+		return 1
+	}
+	if !group.IsSystemDefault {
+		return group.EffectiveRateMultiplier(model)
+	}
+	options := SystemDefaultRoutingOptionsFromContext(ctx)
+	if d.resolveSystemDefaultRoute == nil || len(options.Members) == 0 {
+		return group.EffectiveRateMultiplier(model)
+	}
+	route, err := d.resolveSystemDefaultRoute(ctx, group, options, model)
+	if err != nil || route == nil || len(route.Members) == 0 {
+		return group.EffectiveRateMultiplier(model)
+	}
+	member := route.Members[0]
+	return member.EffectiveRateMultiplier(model) * SystemDefaultUmbrellaMultiplier(group)
 }
 
 // inflightSnapshotLister 调度器快照读取（与账号选择同源：Redis 快照，未命中时由快照服务自身回源并回填）。
@@ -508,7 +541,7 @@ func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey, model s
 		rate = d.cfg.Default.RateMultiplier
 	}
 	if apiKey != nil && apiKey.GroupID != nil && apiKey.Group != nil {
-		rate = apiKey.Group.EffectiveRateMultiplier(model)
+		rate = d.effectiveRateMultiplier(ctx, apiKey.Group, model)
 		if d.userGroupRate != nil && apiKey.User != nil {
 			rate = d.userGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate)
 		}
@@ -759,6 +792,7 @@ func (s *GatewayService) inflightEstimateDeps() inflightEstimateDeps {
 		d.resolveMapping = s.channelService.ResolveChannelMapping
 	}
 	d.userGroupRate = s.getUserGroupRateMultiplier
+	d.resolveSystemDefaultRoute = s.ResolveSystemDefaultRoute
 	if s.schedulerSnapshot != nil {
 		snap := s.schedulerSnapshot
 		d.accountMappedModels = inflightAccountMappedModelsFromSnapshot(
@@ -796,6 +830,7 @@ func (s *OpenAIGatewayService) inflightEstimateDeps() inflightEstimateDeps {
 		d.resolveMapping = s.channelService.ResolveChannelMapping
 	}
 	d.userGroupRate = s.ResolveUserGroupRateMultiplier
+	d.resolveSystemDefaultRoute = s.ResolveSystemDefaultRoute
 	if s.schedulerSnapshot != nil {
 		snap := s.schedulerSnapshot
 		d.accountMappedModels = inflightAccountMappedModelsFromSnapshot(

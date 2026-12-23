@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	gocache "github.com/patrickmn/go-cache"
 	"github.com/stretchr/testify/require"
 )
@@ -186,6 +187,64 @@ func TestInflightEstimate_UsesPerModelRateMultiplier(t *testing.T) {
 	est, priced = svc.EstimateInflightReservation(context.Background(), apiKey, req)
 	require.True(t, priced)
 	require.InDelta(t, wantTokens*0.005, est, 1e-12, "用户专属倍率覆盖逐模型倍率")
+}
+
+// 回归（2026-12-23 线上事故）：密钥绑「全部分组」时，倍率在**成员分组**身上，不在全部分组自己身上。
+//
+// 事故现场：全部分组(44) rate_multiplier=1.0、model_rate_multipliers={}；
+// 成员 7 号 OpenAI 的 gpt-6.2-sol=0.02。计费按 0.02 收（usage_logs.rm=0.0200），
+// 在途预留却按 1.0 估 → 一条请求被估成 $0.326558（实际约 $0.0007），
+// 余额 $0.41 的用户收到 403 insufficient balance。
+func TestInflightEstimate_SystemDefaultUsesMemberRate(t *testing.T) {
+	umbrellaID := int64(44)
+	in, out := 4e-6, 2e-5
+	const model = "synthetic-system-default"
+	umbrella := &Group{
+		ID: umbrellaID, Platform: PlatformComposite, RateMultiplier: 1, IsSystemDefault: true,
+		// 价格（渠道价）挂在请求侧分组上；倍率挂在成员分组上 —— 线上就是这个结构。
+		ModelPricing: []ChannelModelPricing{
+			{Models: []string{model}, BillingMode: BillingModeToken, InputPrice: &in, OutputPrice: &out},
+		},
+	}
+	member := Group{
+		ID: 7, Platform: PlatformOpenAI, RateMultiplier: 1,
+		ModelRateMultipliers: map[string]float64{model: 0.02},
+	}
+	svc := newInflightEstimateGateway(t, nil)
+	apiKey := &APIKey{User: &User{ID: 1}, GroupID: &umbrellaID, Group: umbrella}
+	req := InflightEstimateRequest{Model: model, BodyBytes: 65640} // 16410 输入 + 默认输出 1000
+	wantTokens := 16410*in + 1000*out
+
+	deps := svc.inflightEstimateDeps()
+	deps.resolveSystemDefaultRoute = func(_ context.Context, _ *Group, _ SystemDefaultRoutingOptions, _ string) (*SystemDefaultMemberRoute, error) {
+		return &SystemDefaultMemberRoute{Members: []Group{member}}, nil
+	}
+	// 认证中间件会把候选成员放进 ctx；没有它就不解析（避免请求热路径查库）。
+	ctxWithMembers := context.WithValue(context.Background(), ctxkey.SystemDefaultRouting,
+		SystemDefaultRoutingOptions{SmartSwitch: true, Strategy: GroupStrategyLowestRate, Members: []Group{member}})
+	est, priced := deps.estimate(ctxWithMembers, apiKey, req)
+	require.True(t, priced)
+	require.InDelta(t, wantTokens*0.02, est, 1e-12, "按成员分组的逐模型倍率 0.02 估价")
+
+	// 伞形倍率是「再乘一层」：全部分组自己配 0.5 时 = 0.02 × 0.5。
+	umbrellaHalf := *umbrella
+	umbrellaHalf.RateMultiplier = 0.5
+	apiKeyHalf := &APIKey{User: &User{ID: 1}, GroupID: &umbrellaID, Group: &umbrellaHalf}
+	est, priced = deps.estimate(ctxWithMembers, apiKeyHalf, req)
+	require.True(t, priced)
+	require.InDelta(t, wantTokens*0.02*0.5, est, 1e-12, "全部分组自己那层倍率叠加在成员倍率之上")
+
+	// 没有路由解析器时退回老口径（全部分组自己的统一倍率），不能崩、不能少算成 0。
+	depsNoRoute := svc.inflightEstimateDeps()
+	depsNoRoute.resolveSystemDefaultRoute = nil
+	est, priced = depsNoRoute.estimate(context.Background(), apiKey, req)
+	require.True(t, priced)
+	require.InDelta(t, wantTokens, est, 1e-12)
+
+	// ctx 里没有成员清单时也不解析（避免请求热路径上多查一次库），同样退回老口径。
+	est, priced = svc.EstimateInflightReservation(context.Background(), apiKey, req)
+	require.True(t, priced)
+	require.InDelta(t, wantTokens, est, 1e-12)
 }
 
 func TestInflightEstimate_UnpricedIsReportedAndNonMeteredIsNot(t *testing.T) {
