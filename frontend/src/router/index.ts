@@ -277,6 +277,18 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'availableChannels.description'
     }
   },
+  // 模型体检：指纹检测 + 基础体检，用调用者自己的 Key 打本平台网关。
+  {
+    path: '/model-doctor',
+    name: 'ModelDoctor',
+    component: () => import('@/views/ModelDoctorView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Model Doctor',
+      titleKey: 'modelDoctor.title'
+    }
+  },
   // 性价比曲线：后台内嵌页（左侧侧边栏保留），数据取 /model-plaza 的实收价 + AA 智力指数快照。
   {
     path: '/pareto',

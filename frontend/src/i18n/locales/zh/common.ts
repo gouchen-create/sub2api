@@ -211,6 +211,7 @@ export default {
     availableChannels: '可用渠道',
     modelPlaza: '模型广场',
   pareto: '性价比曲线',
+  modelDoctor: '模型体检',
     modelPlazaPro: '模型广场 Pro',
     subscriptions: '订阅管理',
     accounts: '账号管理',

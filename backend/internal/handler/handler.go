@@ -88,6 +88,8 @@ type Handlers struct {
 	ProviderPricing *ProviderPricingHandler
 	// ParetoIndex 把后台同步的 AA 快照发给性价比曲线页面。
 	ParetoIndex *ParetoIndexHandler
+	// ModelDoctor 模型体检：指纹检测 + 基础体检。
+	ModelDoctor *ModelDoctorHandler
 }
 
 // BuildInfo contains build-time information

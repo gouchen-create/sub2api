@@ -217,6 +217,7 @@ func ProvideHandlers(
 	batchImageHandler *BatchImageHandler,
 	providerPricingHandler *ProviderPricingHandler,
 	paretoIndexHandler *ParetoIndexHandler,
+	modelDoctorHandler *ModelDoctorHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
@@ -254,6 +255,8 @@ func ProvideHandlers(
 
 		// 性价比曲线的 AA 快照（只读）。
 		ParetoIndex: paretoIndexHandler,
+		// 模型体检（指纹 + 基础检查）。
+		ModelDoctor: modelDoctorHandler,
 	}
 }
 
@@ -261,6 +264,7 @@ func ProvideHandlers(
 var ProviderSet = wire.NewSet(
 	NewProviderPricingHandler,
 	NewParetoIndexHandler,
+	NewModelDoctorHandler,
 	// Top-level handlers
 	NewAuthHandler,
 	NewUserHandler,

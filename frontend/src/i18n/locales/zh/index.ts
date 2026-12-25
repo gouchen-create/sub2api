@@ -9,6 +9,7 @@ import aiImage from './aiImage'
 import admin from './admin'
 import misc from './misc'
 import pareto from './pareto'
+import doctor from './doctor'
 
 export default {
   adminAccessKeys,
@@ -22,4 +23,5 @@ export default {
   admin,
   ...misc,
   ...pareto,
+  ...doctor,
 }

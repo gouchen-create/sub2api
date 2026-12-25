@@ -737,6 +737,20 @@ const PlazaProIcon = {
     )
 }
 
+// 模型体检：一个放大镜里的心跳线，和「智力检测」的灯泡区分开。
+const ModelDoctorIcon = {
+  render: () =>
+    h(
+      'svg',
+      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
+      [
+        h('circle', { cx: '11', cy: '11', r: '6' }),
+        h('path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', d: 'M11 8.5v2l1.6 1.2' }),
+        h('path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', d: 'M15.5 15.5 20 20' })
+      ]
+    )
+}
+
 // 性价比曲线：三个散点 + 一条上升的前沿线，和「模型广场 Pro」的柱状脉冲区分开。
 const ParetoIcon = {
   render: () =>
@@ -825,6 +839,8 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/model-plaza-pro', label: t('nav.modelPlazaPro'), icon: PlazaProIcon, hideInSimpleMode: true, featureFlag: flagModelPlazaPro },
     // 性价比曲线：价格 × 智力指数的帕累托图，数据同上取自模型广场的实收价。
     { path: '/pareto', label: t('nav.pareto'), icon: ParetoIcon, hideInSimpleMode: true },
+    // 模型体检：指纹检测 + 基础体检。
+    { path: '/model-doctor', label: t('nav.modelDoctor'), icon: ModelDoctorIcon, hideInSimpleMode: true },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannelsUnlessPro },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelStatusUnlessPro },
     { path: '/intelligence-check', label: t('nav.intelligenceCheck'), icon: IntelligenceCheckIcon, hideInSimpleMode: true, featureFlag: flagIntelligenceCheck },

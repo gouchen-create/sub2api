@@ -211,6 +211,7 @@ export default {
     availableChannels: 'Available Channels',
     modelPlaza: 'Model Plaza',
   pareto: 'Price vs Intelligence',
+  modelDoctor: 'Model Doctor',
     modelPlazaPro: 'Model Plaza Pro',
     subscriptions: 'Subscriptions',
     accounts: 'Accounts',

@@ -25,6 +25,14 @@ func RegisterUserRoutes(
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
 	{
+		// 模型体检：指纹检测 + 基础体检（用调用者自己的 Key，费用照常扣余额）
+		doctor := authenticated.Group("/model-doctor")
+		{
+			doctor.GET("/info", h.ModelDoctor.Info)
+			doctor.POST("/fingerprint", h.ModelDoctor.Fingerprint)
+			doctor.POST("/basic", h.ModelDoctor.Basic)
+		}
+
 		// 用户接口
 		user := authenticated.Group("/user")
 		{
