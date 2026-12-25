@@ -1,0 +1,19 @@
+{
+  "name": "ai-image-hotcopy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "辰数「电商改图 · 爆款复刻」技能包 + MCP Server（无外部框架依赖，只有 MCP SDK）",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "hotcopy": "node --experimental-strip-types --disable-warning=ExperimentalWarning bin/hotcopy.ts",
+    "mcp": "node --experimental-strip-types --disable-warning=ExperimentalWarning mcp/server.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "webp-wasm": "^1.0.6",
+    "zod": "^4.6.7"
+  }
+}
