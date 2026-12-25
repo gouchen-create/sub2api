@@ -132,6 +132,22 @@
 
         <section class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div class="min-w-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-700 dark:bg-dark-900">
+            <!-- 悬停详情：固定在图表上方一行，不遮挡图里的点和标签 -->
+            <div data-testid="pareto-hover" class="mb-1 flex h-5 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px]">
+              <template v-if="hoverPoint">
+                <span class="inline-flex items-center gap-1.5">
+                  <i class="h-1.5 w-1.5 rounded-full" :style="{ background: creatorColor(hoverPoint.creator, isDark) }"></i>
+                  <span class="font-medium text-gray-900 dark:text-white">{{ hoverPoint.modelName }}</span>
+                </span>
+                <span class="text-gray-500 dark:text-dark-400">{{ hoverPoint.level }}</span>
+                <span class="text-gray-500 dark:text-dark-400">{{ t('pareto.axis.index') }} {{ hoverPoint.index }}</span>
+                <span class="tabular-nums text-gray-700 dark:text-dark-200">{{ formatUsd(xOf(hoverPoint, metric)) }}</span>
+                <span class="text-gray-400 dark:text-dark-500">
+                  {{ hoverPoint.isSite ? t('pareto.legend.site') : t('pareto.legend.official') }}{{ hoverPoint.groupName ? ' · ' + hoverPoint.groupName : '' }}
+                </span>
+              </template>
+            </div>
+
             <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-gray-500 dark:text-dark-400">
               <span class="inline-flex items-center gap-1.5">
                 <i class="h-2 w-2 rounded-full bg-gray-900 dark:bg-gray-200"></i>{{ t('pareto.legend.official') }}
@@ -175,6 +191,7 @@
               :labels="chartLabels"
               :height="620"
               @hover-model="hoverModel = $event"
+              @hover-point="hoverPoint = $event"
             />
             <p v-else class="py-16 text-center text-sm text-gray-500 dark:text-dark-400">
               {{ t('pareto.state.empty') }}
@@ -236,7 +253,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import ParetoScatterChart from '@/components/pareto/ParetoScatterChart.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
 import indexSnapshot from '@/constants/paretoIndex.json'
-import type { ParetoIndexSnapshot, ParetoMetric } from '@/lib/pareto/types'
+import type { ParetoIndexSnapshot, ParetoMetric, ParetoPoint } from '@/lib/pareto/types'
 import { buildParetoPoints } from '@/lib/pareto/plaza'
 import { formatUsd, pointsPerDollar, xOf } from '@/lib/pareto/frontier'
 import { creatorColor } from '@/lib/pareto/colors'
@@ -254,6 +271,7 @@ const levelMode = ref<'top' | 'all'>('all')
 const hiddenCreators = ref(new Set<string>())
 const selectedModels = ref(new Set<string>())
 const hoverModel = ref<string | null>(null)
+const hoverPoint = ref<ParetoPoint | null>(null)
 const showMissing = ref(false)
 
 const pickerOpen = ref(false)

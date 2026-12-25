@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeFrontier, formatUsd, monotoneSlopes, pointsPerDollar, steppedPath, xOf } from '../frontier'
+import { computeFrontier, formatUsd, pointsPerDollar, steppedPath, xOf } from '../frontier'
 import type { ParetoPoint } from '../types'
 
 function point(id: string, taskPrice: number, index: number, options: { tokenPrice?: number; isSite?: boolean } = {}): ParetoPoint {
@@ -65,42 +65,6 @@ describe('steppedPath', () => {
       { x: 2, y: 40 },
       { x: 2, y: 55 }
     ])
-  })
-})
-
-describe('monotoneSlopes', () => {
-  it('单调上升的序列切线非负，且中间点取两侧斜率的均值', () => {
-    const slopes = monotoneSlopes([
-      { x: 0, y: 10 },
-      { x: 1, y: 20 },
-      { x: 2, y: 40 }
-    ])
-    expect(slopes).toHaveLength(3)
-    expect(slopes.every((slope) => slope >= 0)).toBe(true)
-    expect(slopes[1]).toBeCloseTo(15, 6)
-  })
-
-  it('只有两个点时切成首尾两段直线', () => {
-    const slopes = monotoneSlopes([
-      { x: 0, y: 10 },
-      { x: 2, y: 30 }
-    ])
-    expect(slopes).toEqual([10, 10])
-  })
-
-  it('出现平台段时把切线压平，避免曲线越过数据点', () => {
-    const slopes = monotoneSlopes([
-      { x: 0, y: 10 },
-      { x: 1, y: 30 },
-      { x: 2, y: 30 }
-    ])
-    expect(slopes[1]).toBe(0)
-    expect(slopes[2]).toBe(0)
-  })
-
-  it('少于两个点返回全 0', () => {
-    expect(monotoneSlopes([])).toEqual([])
-    expect(monotoneSlopes([{ x: 1, y: 2 }])).toEqual([0])
   })
 })
 

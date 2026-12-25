@@ -27,11 +27,10 @@ import {
   type Chart,
   type ChartData,
   type ChartOptions,
-  type Plugin,
-  type TooltipItem
+  type Plugin
 } from 'chart.js'
 import { Scatter } from 'vue-chartjs'
-import { computeFrontier, formatUsd, monotoneSlopes, xOf } from '@/lib/pareto/frontier'
+import { computeFrontier, formatUsd, xOf } from '@/lib/pareto/frontier'
 import type { ParetoMetric, ParetoPoint } from '@/lib/pareto/types'
 import { creatorColor } from '@/lib/pareto/colors'
 
@@ -63,7 +62,10 @@ const props = defineProps<{
   }
 }>()
 
-const emit = defineEmits<{ (e: 'hover-model', modelId: string | null): void }>()
+const emit = defineEmits<{
+  (e: 'hover-model', modelId: string | null): void
+  (e: 'hover-point', point: ParetoPoint | null): void
+}>()
 
 const wrap = ref<HTMLElement | null>(null)
 const chartRef = ref<{ chart?: Chart<'scatter'> } | null>(null)
@@ -222,7 +224,7 @@ const chartData = computed<ChartData<'scatter'>>({
         pointHitRadius: 12,
         pointBackgroundColor: (ctx) => {
           const row = group.rows[ctx.dataIndex]
-          if (active && row?.modelId !== active) return withAlpha(base, 0.18)
+          if (active && row?.modelId !== active) return withAlpha(base, 0.3)
           return base
         },
         pointBorderColor: isDark.value ? '#0f172a' : '#ffffff',
@@ -286,12 +288,14 @@ const pairPlugin: Plugin<'scatter'> = {
   id: 'paretoPairs',
   beforeDatasetsDraw(chart) {
     const { ctx } = chart
+    // 平时不画同族连线，只在悬停某个模型时把它的各等级连起来，避免点一多满屏都是线。
+    if (!hoveredModel.value) return
     ctx.save()
 
     for (const rows of families.value) {
-      const active = hoveredModel.value !== null && rows[0]!.modelId === hoveredModel.value
-      ctx.strokeStyle = active ? colors.value.familyLineActive : colors.value.familyLine
-      ctx.lineWidth = active ? 1.6 : 1
+      if (rows[0]!.modelId !== hoveredModel.value) continue
+      ctx.strokeStyle = colors.value.familyLineActive
+      ctx.lineWidth = 1.6
       ctx.setLineDash([])
       ctx.beginPath()
       rows.forEach((point, index) => {
@@ -304,9 +308,9 @@ const pairPlugin: Plugin<'scatter'> = {
     }
 
     for (const pair of levelPairs.value) {
-      const active = !hoveredModel.value || pair.site.modelId === hoveredModel.value
-      ctx.strokeStyle = active && hoveredModel.value ? colors.value.familyLineActive : colors.value.familyLine
-      ctx.lineWidth = active && hoveredModel.value ? 1.4 : 0.9
+      if (pair.site.modelId !== hoveredModel.value) continue
+      ctx.strokeStyle = colors.value.familyLineActive
+      ctx.lineWidth = 1.4
       ctx.setLineDash([3, 3])
       ctx.beginPath()
       ctx.moveTo(chart.scales.x.getPixelForValue(xOf(pair.official, props.metric)), chart.scales.y.getPixelForValue(pair.official.index))
@@ -323,37 +327,19 @@ const frontierPlugin: Plugin<'scatter'> = {
   id: 'paretoFrontier',
   beforeDatasetsDraw(chart) {
     const { ctx } = chart
+    // 前沿就是相邻前沿点之间的直线段：不做插值、不做平滑，读起来最直接。
     const drawPath = (points: ParetoPoint[], color: string) => {
       if (points.length < 2) return
-
-      // 横轴是对数轴，先在 (log10 价格, 智力分) 空间里做单调三次插值，再转成贝塞尔；
-      // 这样前沿是平滑上升的曲线，而不是横平竖直的阶梯。
-      const nodes = points.map((point) => ({
-        log: Math.log10(xOf(point, props.metric)),
-        y: point.index,
-        px: chart.scales.x.getPixelForValue(xOf(point, props.metric)),
-        py: chart.scales.y.getPixelForValue(point.index)
-      }))
-      const slopes = monotoneSlopes(nodes.map((node) => ({ x: node.log, y: node.y })))
-
       ctx.beginPath()
       ctx.strokeStyle = color
       ctx.lineWidth = 1.8
       ctx.setLineDash([5, 4])
-      ctx.moveTo(nodes[0]!.px, nodes[0]!.py)
-
-      for (let i = 0; i < nodes.length - 1; i += 1) {
-        const a = nodes[i]!
-        const b = nodes[i + 1]!
-        const dx = b.px - a.px
-        const dlog = b.log - a.log
-        // 斜率单位是「每单位 log10(x)」，换算到「每像素」要乘 log 单位/像素
-        const perPixel = dx === 0 ? 0 : dlog / dx
-        const m0 = slopes[i]! * perPixel
-        const m1 = slopes[i + 1]! * perPixel
-        ctx.bezierCurveTo(a.px + dx / 3, a.py + (m0 * dx) / 3, b.px - dx / 3, b.py - (m1 * dx) / 3, b.px, b.py)
-      }
-
+      points.forEach((point, index) => {
+        const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
+        const py = chart.scales.y.getPixelForValue(point.index)
+        if (index === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      })
       ctx.stroke()
       ctx.setLineDash([])
     }
@@ -369,13 +355,29 @@ const labelPlugin: Plugin<'scatter'> = {
     const { ctx } = chart
     ctx.save()
     const placed: Array<{ x1: number; y1: number; x2: number; y2: number }> = []
-    const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
-      placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
 
-    // 先标最高等级（用户真正会买的档），再按分数补齐；总数封顶，避免糊成一团。
+    // 所有数据点也占位置：标签不能压在任何一个点上
+    const dots = props.points
+      .map((point) => ({
+        x: chart.scales.x.getPixelForValue(xOf(point, props.metric)),
+        y: chart.scales.y.getPixelForValue(point.index)
+      }))
+      .filter((dot) => Number.isFinite(dot.x) && Number.isFinite(dot.y))
+
+    const hitsDot = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
+      dots.some((dot) => dot.x >= rect.x1 - 3 && dot.x <= rect.x2 + 3 && dot.y >= rect.y1 - 3 && dot.y <= rect.y2 + 3)
+
+    const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
+      hitsDot(rect) || placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
+
+    // 只标「有意义」的点：最高等级 + 两条前沿上的点。全标会糊成一片，读不出东西。
+    const frontierIds = new Set(
+      [...officialFrontier.value, ...siteFrontier.value].map((point) => point.id)
+    )
     const rows = [...props.points]
+      .filter((point) => point.isTopLevel || frontierIds.has(point.id))
       .sort((a, b) => Number(b.isTopLevel) - Number(a.isTopLevel) || b.index - a.index)
-      .slice(0, 70)
+      .slice(0, 60)
     const fontSize = props.points.length > 120 ? 8 : props.points.length > 60 ? 8.5 : 9.5
 
     for (const point of rows) {
@@ -387,11 +389,18 @@ const labelPlugin: Plugin<'scatter'> = {
       const text = point.modelName + (siteTag || (point.level !== 'default' ? ' (' + point.level + ')' : ''))
       const width = ctx.measureText(text).width
 
-      const left = { dx: -width - 5, dy: 0, align: 'left' as const }
-      const right = { dx: 5, dy: 0, align: 'left' as const }
-      const above = { dx: -width / 2, dy: -9, align: 'center' as const }
-      const below = { dx: -width / 2, dy: 9, align: 'center' as const }
-      const candidates = point.isSite ? [left, above, below, right] : [right, above, below, left]
+      // 八个候选位置：左右上下 + 四个斜上方，逐个试，实在放不下就不标。
+      const left = { dx: -width - 6, dy: 0, align: 'left' as const }
+      const right = { dx: 6, dy: 0, align: 'left' as const }
+      const above = { dx: -width / 2, dy: -10, align: 'center' as const }
+      const below = { dx: -width / 2, dy: 10, align: 'center' as const }
+      const aboveLeft = { dx: -width - 6, dy: -10, align: 'left' as const }
+      const aboveRight = { dx: 6, dy: -10, align: 'left' as const }
+      const belowLeft = { dx: -width - 6, dy: 10, align: 'left' as const }
+      const belowRight = { dx: 6, dy: 10, align: 'left' as const }
+      const candidates = point.isSite
+        ? [left, aboveLeft, belowLeft, above, below, right, aboveRight, belowRight]
+        : [right, aboveRight, belowRight, above, below, left, aboveLeft, belowLeft]
 
       for (const candidate of candidates) {
         const rect = {
@@ -429,6 +438,7 @@ const chartOptions = computed<ChartOptions<'scatter'>>(() => {
     animation: false,
     parsing: false,
     normalized: true,
+    interaction: { mode: 'nearest', intersect: true },
     layout: { padding: { top: 8, right: 12, bottom: 4, left: 4 } },
     scales: {
       x: {
@@ -458,40 +468,24 @@ const chartOptions = computed<ChartOptions<'scatter'>>(() => {
     },
     plugins: {
       legend: { display: false },
-      tooltip: {
-        enabled: true,
-        displayColors: false,
-        backgroundColor: isDark.value ? 'rgba(15,23,42,0.95)' : 'rgba(17,24,39,0.92)',
-        titleFont: { size: 11 },
-        bodyFont: { size: 11 },
-        padding: 8,
-        callbacks: {
-          title: (items: TooltipItem<'scatter'>[]) => {
-            const row = metaByDataset.value[items[0]?.datasetIndex ?? 0]?.[items[0]?.dataIndex ?? 0]
-            return row ? row.modelName : ''
-          },
-          label: (item: TooltipItem<'scatter'>) => {
-            const row = metaByDataset.value[item.datasetIndex]?.[item.dataIndex]
-            if (!row) return ''
-            return [
-              props.labels.index + ': ' + row.index,
-              props.labels.level + ': ' + row.level,
-              props.labels.price + ': ' + formatUsd(xOf(row, props.metric)),
-              (row.isSite ? props.labels.site : props.labels.official) +
-                (row.groupName ? ' · ' + props.labels.group + ': ' + row.groupName : '')
-            ]
-          }
-        }
-      }
+      // 不用画布内的浮层 tooltip：它会盖住点和标签。改成把悬停信息抛给页面，
+      // 由页面在图表上方固定的一行里展示，永远不会压住图。
+      tooltip: { enabled: false }
+    },
+    onLeave: () => {
+      emit('hover-model', null)
+      emit('hover-point', null)
     },
     onHover: (_event, elements: ActiveElement[]) => {
       const first = elements[0]
       if (!first) {
         emit('hover-model', null)
+        emit('hover-point', null)
         return
       }
-      const row = metaByDataset.value[first.datasetIndex]?.[first.index]
+      const row = metaByDataset.value[first.datasetIndex]?.[first.index] ?? null
       emit('hover-model', row ? row.modelId : null)
+      emit('hover-point', row)
     }
   }
 })
