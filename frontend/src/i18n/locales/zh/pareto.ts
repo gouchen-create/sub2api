@@ -22,10 +22,10 @@ export default {
     spotlight: {
       best: '前沿最强',
       bestNote: '智力指数 {index}',
-      value: '每美元最划算',
-      valueNote: '每 1 美元买 {score} 分',
-      cheapest: '最便宜的可用档',
-      cheapestNote: '每 1M tokens {price}'
+      value: '高分档里最便宜',
+      valueNote: '智力指数 {index} · {price} / 1M tokens',
+      saving: '与官方的价差',
+      savingNote: '本站价是官方价的 {pct}%'
     },
     list: {
       title: '按智力指数排序',

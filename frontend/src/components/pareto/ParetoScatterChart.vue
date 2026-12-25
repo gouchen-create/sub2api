@@ -183,7 +183,7 @@ const ticks = computed(() => {
     }
   }
   const unique = [...new Set(values)].sort((a, b) => a - b)
-  const limit = width.value < 520 ? 6 : width.value < 1000 ? 14 : 24
+  const limit = width.value < 520 ? 5 : width.value < 1000 ? 8 : 10
   if (unique.length <= limit) return unique
   const step = Math.ceil(unique.length / limit)
   return unique.filter((_, index) => index % step === 0 || index === unique.length - 1)
@@ -324,21 +324,25 @@ const labelPlugin: Plugin<'scatter'> = {
     const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
       placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
 
+    const hasSite = new Set(props.points.filter((point) => point.isSite).map((point) => point.modelId))
     const rows = props.points
-      .filter((point) => point.isTopLevel)
+      .filter((point) => point.isTopLevel && (point.isSite || !hasSite.has(point.modelId)))
       .sort((a, b) => b.index - a.index)
 
     for (const point of rows) {
       if (hoveredModel.value && point.modelId !== hoveredModel.value) continue
       const px = chart.scales.x.getPixelForValue(point.price)
       const py = chart.scales.y.getPixelForValue(point.index)
-      const fontSize = rows.length > 32 ? 9 : 10
+      const fontSize = rows.length > 32 ? 9 : 9.5
       ctx.font = fontSize + 'px Inter, "PingFang SC", "Microsoft YaHei", sans-serif'
       const text = point.modelName
       const width = ctx.measureText(text).width
-      const candidates = point.isSite
-        ? [{ dx: -width - 8, dy: 0, align: 'left' as const }, { dx: -width - 8, dy: -13, align: 'left' as const }]
-        : [{ dx: 8, dy: 0, align: 'left' as const }, { dx: 8, dy: -13, align: 'left' as const }]
+      // 本站点优先放左边（官方点在右），官方点优先放右边；四个方向轮着试，尽量多标几个。
+      const left = { dx: -width - 8, dy: 0, align: 'left' as const, baseline: 'middle' as const }
+      const right = { dx: 8, dy: 0, align: 'left' as const, baseline: 'middle' as const }
+      const above = { dx: -width / 2, dy: -11, align: 'center' as const, baseline: 'middle' as const }
+      const below = { dx: -width / 2, dy: 11, align: 'center' as const, baseline: 'middle' as const }
+      const candidates = point.isSite ? [left, above, below, right] : [right, above, below, left]
 
       for (const candidate of candidates) {
         const rect = {
@@ -351,7 +355,7 @@ const labelPlugin: Plugin<'scatter'> = {
         if (overlaps(rect)) continue
         placed.push(rect)
         ctx.fillStyle = colors.value.text
-        ctx.textBaseline = 'middle'
+        ctx.textBaseline = candidate.baseline
         ctx.textAlign = candidate.align
         ctx.fillText(text, px + candidate.dx, py + candidate.dy)
         break
@@ -382,6 +386,8 @@ const chartOptions = computed<ChartOptions<'scatter'>>(() => {
         ticks: {
           color: colors.value.text,
           autoSkip: false,
+          maxRotation: 0,
+          minRotation: 0,
           font: { size: 10 },
           callback: (value) => (ticks.value.includes(Number(value)) ? formatUsd(Number(value)) : '')
         },

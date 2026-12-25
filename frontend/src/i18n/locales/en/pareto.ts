@@ -22,10 +22,10 @@ export default {
     spotlight: {
       best: 'Best on the frontier',
       bestNote: 'Intelligence index {index}',
-      value: 'Best value',
-      valueNote: '{score} points per dollar',
-      cheapest: 'Cheapest usable tier',
-      cheapestNote: '{price} per 1M tokens'
+      value: 'Cheapest strong tier',
+      valueNote: 'Index {index} · {price} per 1M tokens',
+      saving: 'Gap to official',
+      savingNote: 'Our price is {pct}% of official'
     },
     list: {
       title: 'Sorted by intelligence index',

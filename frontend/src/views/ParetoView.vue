@@ -163,7 +163,7 @@ import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
 import indexSnapshot from '@/constants/paretoIndex.json'
 import type { ParetoIndexSnapshot, ParetoPoint } from '@/lib/pareto/types'
 import { buildParetoPoints } from '@/lib/pareto/plaza'
-import { formatUsd, pointsPerDollar } from '@/lib/pareto/frontier'
+import { formatUsd } from '@/lib/pareto/frontier'
 import { creatorColor } from '@/lib/pareto/colors'
 
 const { t, locale } = useI18n()
@@ -226,9 +226,27 @@ const spotlights = computed(() => {
   const points = sitePoints.value
   if (!points.length) return []
   const best = points.reduce((a, b) => (b.index > a.index ? b : a))
-  const value = points.reduce((a, b) => (pointsPerDollar(b) > pointsPerDollar(a) ? b : a))
-  const cheapest = points.reduce((a, b) => (b.price < a.price ? b : a))
-  return [
+
+  // 「高分档里最便宜」：只和最高分差 20% 以内的模型里挑最便宜的，避免选出「又便宜又不会干活」的。
+  const strong = points.filter((point) => point.index >= best.index * 0.8)
+  const value = strong.reduce((a, b) => (b.price < a.price ? b : a))
+
+  // 「与官方的价差」：同模型官方价 / 本站价，取差距最大的那个当例子。
+  const byModel = new Map<string, { site?: ParetoPoint; official?: ParetoPoint }>()
+  for (const point of allPoints.value) {
+    const entry = byModel.get(point.modelId) ?? {}
+    if (point.isSite) entry.site = point
+    else entry.official = point
+    byModel.set(point.modelId, entry)
+  }
+  let saving: { site: ParetoPoint; pct: number } | null = null
+  for (const entry of byModel.values()) {
+    if (!entry.site || !entry.official || entry.official.price <= 0) continue
+    const pct = (entry.site.price / entry.official.price) * 100
+    if (!saving || pct < saving.pct) saving = { site: entry.site, pct }
+  }
+
+  const cards = [
     {
       key: 'best',
       label: t('pareto.spotlight.best'),
@@ -241,16 +259,21 @@ const spotlights = computed(() => {
       label: t('pareto.spotlight.value'),
       model: value.modelName,
       creator: value.creator,
-      note: t('pareto.spotlight.valueNote', { score: pointsPerDollar(value).toFixed(2) })
-    },
-    {
-      key: 'cheapest',
-      label: t('pareto.spotlight.cheapest'),
-      model: cheapest.modelName,
-      creator: cheapest.creator,
-      note: t('pareto.spotlight.cheapestNote', { price: formatUsd(cheapest.price) })
+      note: t('pareto.spotlight.valueNote', { index: value.index, price: formatUsd(value.price) })
     }
   ]
+
+  if (saving) {
+    cards.push({
+      key: 'saving',
+      label: t('pareto.spotlight.saving'),
+      model: saving.site.modelName,
+      creator: saving.site.creator,
+      note: t('pareto.spotlight.savingNote', { pct: saving.pct.toFixed(0) })
+    })
+  }
+
+  return cards
 })
 
 const topRows = computed(() => {
