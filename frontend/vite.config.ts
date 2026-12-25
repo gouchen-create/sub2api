@@ -150,6 +150,16 @@ export default defineConfig(({ mode }) => {
       }
     }
   },
+    // 预览模式（pnpm build 之后 pnpm preview）：不监听文件变化，Windows 上不会因为
+    // 原子写临时目录抛 EBUSY 而整进程退出，适合长时间挂着给人看。
+    preview: {
+      host: '0.0.0.0',
+      port: devPort,
+      proxy: {
+        '/api': { target: backendUrl, changeOrigin: true },
+        '/v1': { target: backendUrl, changeOrigin: true }
+      }
+    },
     server: {
       host: '0.0.0.0',
       port: devPort,
