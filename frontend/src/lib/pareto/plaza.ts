@@ -11,6 +11,7 @@ interface PriceLike {
   input_price: number | null
   output_price: number | null
   per_request_price?: number | null
+  reasoning_effort_multipliers?: Record<string, number> | null
 }
 
 /**
@@ -21,7 +22,6 @@ interface PriceLike {
  */
 export function tokenPricePerMillion(pricing: PriceLike | null | undefined): number | null {
   if (!pricing) return null
-  // 按次/按张计费的模型（生图、视频）即便带着 token 价，也不能和 chat 模型放在同一根价格轴上比。
   const perRequest = pricing.per_request_price
   if (typeof perRequest === 'number' && perRequest > 0) return null
   const input = pricing.input_price
@@ -32,18 +32,11 @@ export function tokenPricePerMillion(pricing: PriceLike | null | undefined): num
   return total > 0 ? total * PER_MILLION : null
 }
 
-/** 一个模型可能挂多个分组，取最便宜的那个作为「本站价」代表。 */
-interface CheapestSite {
-  price: number
-  groupName: string
-}
-
 /**
  * 本行生效倍率：与记账链路同源（模型级 > 用户专属 > 分组统一）。
  *
- * 注意 pricing 里给的是**渠道单价**，不是实付价；实付 = 渠道单价 × 倍率，
- * 这是模型广场定价表 paidPerMillion() 的口径，帕累托曲线必须一致，
- * 否则会把「5 折的分组」画成原价，整条本站曲线右移。
+ * pricing 给的是**渠道单价**，实付 = 渠道单价 × 倍率，
+ * 这是模型广场定价表 paidPerMillion() 的口径，帕累托曲线必须一致。
  */
 function effectiveRate(group: ModelPlazaResponse['groups'][number], model: PlazaModel): number {
   const candidates = [model.rate_multiplier, group.user_rate_multiplier, group.rate_multiplier]
@@ -53,12 +46,23 @@ function effectiveRate(group: ModelPlazaResponse['groups'][number], model: Plaza
   return 1
 }
 
+/** 一个模型可能挂多个分组，取最便宜的那个作为「本站价」代表。 */
+interface CheapestSite {
+  /** 每 1M tokens 的实付价 */
+  paidPerMillion: number
+  groupName: string
+  /** 该分组下各思考等级的倍率（平台配置），用来按等级缩放价格 */
+  effortMultipliers: Record<string, number> | null
+}
+
 /**
  * 把 /model-plaza 的响应 + 智力指数快照拼成图表要的点。
  *
- * - 官方价那套点来自 official_pricing（LiteLLM 目录价）
- * - 本站价那套点来自 pricing（实收口径，已含分组/专属倍率），多个分组取最便宜
- * - 没有能力指数的模型不进图，单独收集起来给页面提示「待补指数」
+ * 关键换算：
+ * - 官方价：直接用 AA 记录的各等级价（priceIn + priceOut per 1M）与官方单任务成本；
+ * - 本站价：整体按「本站实付 / 官方目录价」这个比例缩放 AA 的价格与成本，
+ *   再乘平台为该思考等级配置的倍率（pricing.reasoning_effort_multipliers）；
+ *   这样两条曲线同分不同价，站位与 ai-pareto 原版一致。
  */
 export function buildParetoPoints(
   response: ModelPlazaResponse | null | undefined,
@@ -66,26 +70,30 @@ export function buildParetoPoints(
 ): ParetoBuildResult {
   const indexById = new Map(snapshot.families.map((family) => [family.id, family]))
 
-  const sitePrice = new Map<string, CheapestSite>()
-  const officialPrice = new Map<string, number>()
+  const cheapest = new Map<string, CheapestSite>()
+  const officialPerMillion = new Map<string, number>()
   const seenModels = new Set<string>()
 
   for (const group of response?.groups ?? []) {
     for (const model of group.models ?? []) {
       seenModels.add(model.name)
 
-      const base = tokenPricePerMillion(model.pricing as PriceLike | null)
-      if (base !== null) {
-        const site = base * effectiveRate(group, model)
-        const current = sitePrice.get(model.name)
-        if (!current || site < current.price) {
-          sitePrice.set(model.name, { price: site, groupName: group.name })
+      const siteBase = tokenPricePerMillion(model.pricing as PriceLike | null)
+      if (siteBase !== null) {
+        const paid = siteBase * effectiveRate(group, model)
+        const current = cheapest.get(model.name)
+        if (!current || paid < current.paidPerMillion) {
+          cheapest.set(model.name, {
+            paidPerMillion: paid,
+            groupName: group.name,
+            effortMultipliers: (model.pricing as PriceLike | null)?.reasoning_effort_multipliers ?? null
+          })
         }
       }
 
       const official = tokenPricePerMillion(model.official_pricing as PriceLike | null)
-      if (official !== null && !officialPrice.has(model.name)) {
-        officialPrice.set(model.name, official)
+      if (official !== null && !officialPerMillion.has(model.name)) {
+        officialPerMillion.set(model.name, official)
       }
     }
   }
@@ -93,15 +101,16 @@ export function buildParetoPoints(
   const points: ParetoPoint[] = []
   const missingIndex: string[] = []
   const missingPrice: string[] = []
+  let modelCount = 0
 
   for (const modelId of [...seenModels].sort()) {
     const family = indexById.get(modelId)
-    const site = sitePrice.get(modelId)
-    const official = officialPrice.get(modelId)
+    const site = cheapest.get(modelId)
+    const official = officialPerMillion.get(modelId)
 
     // 先判价格：按次计费（生图/视频）的模型本来就没有可比的价格轴，
     // 把它们算进「缺指数」会误导用户以为补个指数就能画上去。
-    if (site === undefined && official === undefined) {
+    if (site === undefined || official === undefined) {
       missingPrice.push(modelId)
       continue
     }
@@ -111,44 +120,47 @@ export function buildParetoPoints(
       continue
     }
 
-    // 平台只卖一个价，没有 AA 的「思考等级 → 不同价格」，所以取该模型的最高分那一档。
-    const top = family.levels.reduce((best, level) => (level.index > best.index ? level : best))
+    modelCount += 1
+    // 本站相对官方目录价的整体折扣；AA 的等级价按这个比例缩放成我们的实付价。
+    const ratio = site.paidPerMillion / official
+    const topIndex = family.levels.reduce((max, level) => (level.index > max ? level.index : max), 0)
 
-    const base = {
-      modelId,
-      modelName: family.name,
-      creator: family.creator || UNKNOWN_CREATOR,
-      level: top.level,
-      isTopLevel: true,
-      index: top.index,
-    }
+    for (const level of family.levels) {
+      const officialToken = level.priceIn + level.priceOut
+      if (!Number.isFinite(officialToken) || officialToken <= 0) continue
 
-    if (official !== undefined) {
+      const effort = site.effortMultipliers?.[level.level]
+      const effortMultiplier = typeof effort === 'number' && Number.isFinite(effort) && effort > 0 ? effort : 1
+      const scale = ratio * effortMultiplier
+      const base = {
+        modelId,
+        modelName: family.name,
+        creator: family.creator || UNKNOWN_CREATOR,
+        level: level.level,
+        isTopLevel: level.index === topIndex,
+        index: level.index
+      }
+
       points.push({
         ...base,
-        id: modelId + '::official',
-        price: official,
-        isSite: false,
+        id: modelId + '::' + level.level,
+        priceToken: officialToken,
+        priceTask: level.costPerTask,
+        isSite: false
       })
-    }
 
-    if (site !== undefined) {
       points.push({
         ...base,
-        id: modelId + '::site',
-        price: site.price,
-        groupName: site.groupName,
+        id: modelId + '::site::' + level.level,
+        priceToken: officialToken * scale,
+        priceTask: level.costPerTask * scale,
         isSite: true,
+        groupName: site.groupName
       })
     }
   }
 
-  return {
-    points,
-    missingIndex,
-    missingPrice,
-    indexFetchedAt: snapshot.fetchedAt,
-  }
+  return { points, missingIndex, missingPrice, indexFetchedAt: snapshot.fetchedAt, modelCount }
 }
 
 /** 图的粒子只画「本站价」或「官方价」，两者切换用。 */

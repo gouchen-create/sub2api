@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div class="space-y-5">
-      <header class="flex flex-wrap items-end justify-between gap-3">
+      <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
           <p class="text-xs text-gray-500 dark:text-dark-400">
             {{ t('pareto.subtitle', { count: stats.count, date: stats.indexDate }) }}
@@ -12,17 +12,92 @@
           >{{ t('pareto.backToPlaza') }}</RouterLink>
         </div>
 
-        <div class="inline-flex rounded-full border border-gray-200 p-0.5 text-xs dark:border-dark-700">
-          <button
-            v-for="option in viewOptions"
-            :key="option.value"
-            type="button"
-            class="rounded-full px-3 py-1 transition-colors"
-            :class="viewMode === option.value
-              ? 'bg-primary-600 text-white'
-              : 'text-gray-500 hover:text-gray-900 dark:text-dark-400 dark:hover:text-white'"
-            @click="viewMode = option.value"
-          >{{ option.label }}</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 口径：单任务成本 / token 价格 -->
+          <div class="inline-flex rounded-full border border-gray-200 p-0.5 text-[11px] dark:border-dark-700">
+            <button
+              v-for="option in metricOptions"
+              :key="option.value"
+              type="button"
+              class="rounded-full px-3 py-1 transition-colors"
+              :class="metric === option.value
+                ? 'bg-primary-600 text-white'
+                : 'text-gray-500 hover:text-gray-900 dark:text-dark-400 dark:hover:text-white'"
+              @click="metric = option.value"
+            >{{ option.label }}</button>
+          </div>
+
+          <div class="inline-flex rounded-full border border-gray-200 p-0.5 text-[11px] dark:border-dark-700">
+            <button
+              v-for="option in viewOptions"
+              :key="option.value"
+              type="button"
+              class="rounded-full px-3 py-1 transition-colors"
+              :class="viewMode === option.value
+                ? 'bg-primary-600 text-white'
+                : 'text-gray-500 hover:text-gray-900 dark:text-dark-400 dark:hover:text-white'"
+              @click="viewMode = option.value"
+            >{{ option.label }}</button>
+          </div>
+
+          <div class="inline-flex rounded-full border border-gray-200 p-0.5 text-[11px] dark:border-dark-700">
+            <button
+              v-for="option in levelOptions"
+              :key="option.value"
+              type="button"
+              class="rounded-full px-3 py-1 transition-colors"
+              :class="levelMode === option.value
+                ? 'bg-primary-600 text-white'
+                : 'text-gray-500 hover:text-gray-900 dark:text-dark-400 dark:hover:text-white'"
+              @click="levelMode = option.value"
+            >{{ option.label }}</button>
+          </div>
+
+          <!-- 模型多选 -->
+          <div ref="pickerRef" class="relative">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3 py-1.5 text-[11px] text-gray-700 dark:border-dark-700 dark:text-dark-200"
+              @click="pickerOpen = !pickerOpen"
+            >
+              {{ selectedModels.size === 0 ? t('pareto.picker.all') : t('pareto.picker.selected', { count: selectedModels.size }) }}
+              <svg width="9" height="6" viewBox="0 0 9 6" aria-hidden="true">
+                <path d="M1 1l3.5 3.5L8 1" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+              </svg>
+            </button>
+
+            <div
+              v-if="pickerOpen"
+              class="absolute right-0 top-full z-30 mt-2 w-[240px] rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-dark-700 dark:bg-dark-800"
+            >
+              <input
+                v-model="query"
+                type="text"
+                :placeholder="t('pareto.picker.search')"
+                class="mb-2 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-[11px] focus:border-primary-500 focus:outline-none dark:border-dark-600 dark:bg-dark-900 dark:text-white"
+              />
+              <div class="mb-1.5 flex items-center justify-between px-1 text-[11px] text-gray-400 dark:text-dark-500">
+                <button type="button" class="hover:text-gray-900 dark:hover:text-white" @click="selectAllModels">{{ t('pareto.picker.selectAll') }}</button>
+                <button type="button" class="hover:text-gray-900 dark:hover:text-white" @click="clearAllModels">{{ t('pareto.picker.clearAll') }}</button>
+              </div>
+              <div class="max-h-[260px] overflow-y-auto">
+                <label
+                  v-for="family in filteredFamilies"
+                  :key="family.id"
+                  class="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[11px] hover:bg-gray-50 dark:hover:bg-dark-700/50"
+                >
+                  <input
+                    type="checkbox"
+                    class="h-3 w-3 accent-primary-600"
+                    :checked="isPicked(family.id)"
+                    @change="toggleModel(family.id)"
+                  />
+                  <span class="h-1.5 w-1.5 rounded-full" :style="{ background: creatorColor(family.creator, isDark) }"></span>
+                  <span class="flex-1 truncate text-gray-700 dark:text-dark-200">{{ family.name }}</span>
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -40,7 +115,7 @@
       </div>
 
       <template v-else>
-        <section class="mb-5 grid gap-4 md:grid-cols-3">
+        <section class="grid gap-4 md:grid-cols-3">
           <article
             v-for="card in spotlights"
             :key="card.key"
@@ -55,7 +130,7 @@
           </article>
         </section>
 
-        <section class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div class="min-w-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-700 dark:bg-dark-900">
             <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-gray-500 dark:text-dark-400">
               <span class="inline-flex items-center gap-1.5">
@@ -95,9 +170,10 @@
             <ParetoScatterChart
               v-if="visiblePoints.length > 0"
               :points="visiblePoints"
+              :metric="metric"
               :highlight-model="hoverModel"
               :labels="chartLabels"
-              :height="560"
+              :height="620"
               @hover-model="hoverModel = $event"
             />
             <p v-else class="py-16 text-center text-sm text-gray-500 dark:text-dark-400">
@@ -108,7 +184,7 @@
           <aside class="rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
             <div class="mb-3 flex items-center justify-between text-[11px] text-gray-400 dark:text-dark-500">
               <span class="uppercase tracking-[0.12em]">{{ t('pareto.list.title') }}</span>
-              <span>{{ t('pareto.list.subtitle') }}</span>
+              <span>{{ t('pareto.list.subtitle', { metric: metricLabel }) }}</span>
             </div>
             <ol v-if="topRows.length" class="space-y-1">
               <li
@@ -125,14 +201,14 @@
                 <i class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ background: creatorColor(row.point.creator, isDark) }"></i>
                 <span class="min-w-0 flex-1 truncate text-gray-800 dark:text-dark-200">{{ row.point.modelName }}</span>
                 <span class="w-8 shrink-0 text-right tabular-nums text-gray-900 dark:text-white">{{ row.point.index }}</span>
-                <span class="w-16 shrink-0 text-right tabular-nums text-gray-500 dark:text-dark-400">{{ formatUsd(row.point.price) }}</span>
+                <span class="w-16 shrink-0 text-right tabular-nums text-gray-500 dark:text-dark-400">{{ formatUsd(xOf(row.point, metric)) }}</span>
               </li>
             </ol>
             <p v-else class="py-6 text-center text-xs text-gray-400 dark:text-dark-500">{{ t('pareto.list.empty') }}</p>
           </aside>
         </section>
 
-        <footer class="mt-5 space-y-2 text-[11px] leading-relaxed text-gray-500 dark:text-dark-400">
+        <footer class="space-y-2 text-[11px] leading-relaxed text-gray-500 dark:text-dark-400">
           <p>{{ t('pareto.note.source') }}</p>
           <p v-if="missingPrice.length">
             {{ t('pareto.note.missingPrice', { count: missingPrice.length }) }}
@@ -154,55 +230,121 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ParetoScatterChart from '@/components/pareto/ParetoScatterChart.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
 import indexSnapshot from '@/constants/paretoIndex.json'
-import type { ParetoIndexSnapshot, ParetoPoint } from '@/lib/pareto/types'
+import type { ParetoIndexSnapshot, ParetoMetric } from '@/lib/pareto/types'
 import { buildParetoPoints } from '@/lib/pareto/plaza'
-import { formatUsd } from '@/lib/pareto/frontier'
+import { formatUsd, pointsPerDollar, xOf } from '@/lib/pareto/frontier'
 import { creatorColor } from '@/lib/pareto/colors'
 
 const { t, locale } = useI18n()
-
 const snapshot = indexSnapshot as ParetoIndexSnapshot
 
 const loading = ref(true)
 const error = ref(false)
 const response = ref<ModelPlazaResponse | null>(null)
+
+const metric = ref<ParetoMetric>('task')
 const viewMode = ref<'all' | 'official' | 'site'>('all')
+const levelMode = ref<'top' | 'all'>('all')
 const hiddenCreators = ref(new Set<string>())
+const selectedModels = ref(new Set<string>())
 const hoverModel = ref<string | null>(null)
 const showMissing = ref(false)
 
+const pickerOpen = ref(false)
+const pickerRef = ref<HTMLElement | null>(null)
+const query = ref('')
+
+const isDark = ref(false)
+
+function onDocClick(event: MouseEvent) {
+  if (!pickerOpen.value) return
+  const target = event.target as Node | null
+  if (target && pickerRef.value && !pickerRef.value.contains(target)) pickerOpen.value = false
+}
+
+onMounted(() => {
+  isDark.value = document.documentElement.classList.contains('dark')
+  document.addEventListener('mousedown', onDocClick)
+})
+onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
+
+const metricOptions = computed(() => [
+  { value: 'task' as const, label: t('pareto.metric.task') },
+  { value: 'token' as const, label: t('pareto.metric.token') }
+])
 const viewOptions = computed(() => [
   { value: 'all' as const, label: t('pareto.view.all') },
   { value: 'official' as const, label: t('pareto.view.official') },
   { value: 'site' as const, label: t('pareto.view.site') }
 ])
-
-const isDark = ref(false)
-onMounted(() => {
-  isDark.value = document.documentElement.classList.contains('dark')
-})
+const levelOptions = computed(() => [
+  { value: 'top' as const, label: t('pareto.level.top') },
+  { value: 'all' as const, label: t('pareto.level.all') }
+])
 
 const built = computed(() => buildParetoPoints(response.value, snapshot))
 const allPoints = computed(() => built.value.points)
 const missingIndex = computed(() => built.value.missingIndex)
 const missingPrice = computed(() => built.value.missingPrice)
 
+const metricLabel = computed(() => (metric.value === 'task' ? t('pareto.metric.task') : t('pareto.metric.token')))
+
 const creators = computed(() => [...new Set(allPoints.value.map((point) => point.creator))])
+
+const families = computed(() => {
+  const list: Array<{ id: string; name: string; creator: string }> = []
+  const seen = new Set<string>()
+  for (const point of allPoints.value) {
+    if (seen.has(point.modelId)) continue
+    seen.add(point.modelId)
+    list.push({ id: point.modelId, name: point.modelName, creator: point.creator })
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name))
+})
+
+const filteredFamilies = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  if (!keyword) return families.value
+  return families.value.filter(
+    (family) => family.name.toLowerCase().includes(keyword) || family.id.toLowerCase().includes(keyword)
+  )
+})
+
+function isPicked(modelId: string): boolean {
+  return selectedModels.value.size === 0 || selectedModels.value.has(modelId)
+}
+
+function toggleModel(modelId: string) {
+  const next = new Set(selectedModels.value.size === 0 ? families.value.map((family) => family.id) : selectedModels.value)
+  if (next.has(modelId)) next.delete(modelId)
+  else next.add(modelId)
+  selectedModels.value = next.size === families.value.length ? new Set() : next
+}
+
+function selectAllModels() {
+  selectedModels.value = new Set()
+}
+
+function clearAllModels() {
+  selectedModels.value = new Set(['__none__'])
+}
 
 const visiblePoints = computed(() =>
   allPoints.value
     .filter((point) => (viewMode.value === 'all' ? true : point.isSite === (viewMode.value === 'site')))
     .filter((point) => !hiddenCreators.value.has(point.creator))
+    .filter((point) => isPicked(point.modelId))
+    .filter((point) => levelMode.value === 'all' || point.isTopLevel)
 )
 
 const stats = computed(() => ({
-  count: new Set(allPoints.value.map((point) => point.modelId)).size,
+  count: built.value.modelCount,
   indexDate: formatDate(built.value.indexFetchedAt)
 }))
 
@@ -219,80 +361,68 @@ function toggleCreator(creator: string) {
   hiddenCreators.value = next
 }
 
-/** 卡片只取本站价那一套（用户真正付的钱）。 */
-const sitePoints = computed(() => allPoints.value.filter((point) => point.isSite))
+/** 卡片与列表只取本站价里「最高等级」那一档（用户真正会买的档位）。 */
+const siteTop = computed(() =>
+  allPoints.value.filter((point) => point.isSite && point.isTopLevel && !hiddenCreators.value.has(point.creator))
+)
 
 const spotlights = computed(() => {
-  const points = sitePoints.value
+  const points = siteTop.value
   if (!points.length) return []
   const best = points.reduce((a, b) => (b.index > a.index ? b : a))
+  const runnerUp = points
+    .filter((point) => point.id !== best.id)
+    .reduce((a, b) => (b.index > a.index ? b : a), best)
 
-  // 「高分档里最便宜」：只和最高分差 20% 以内的模型里挑最便宜的，避免选出「又便宜又不会干活」的。
-  const strong = points.filter((point) => point.index >= best.index * 0.8)
-  const value = strong.reduce((a, b) => (b.price < a.price ? b : a))
+  const near = points.filter((point) => point.index >= best.index - 5)
+  const daily = near.reduce((a, b) => (xOf(b, metric.value) < xOf(a, metric.value) ? b : a), near[0]!)
+  const value = points.reduce((a, b) => (pointsPerDollar(b, metric.value) > pointsPerDollar(a, metric.value) ? b : a))
 
-  // 「与官方的价差」：同模型官方价 / 本站价，取差距最大的那个当例子。
-  const byModel = new Map<string, { site?: ParetoPoint; official?: ParetoPoint }>()
-  for (const point of allPoints.value) {
-    const entry = byModel.get(point.modelId) ?? {}
-    if (point.isSite) entry.site = point
-    else entry.official = point
-    byModel.set(point.modelId, entry)
-  }
-  let saving: { site: ParetoPoint; pct: number } | null = null
-  for (const entry of byModel.values()) {
-    if (!entry.site || !entry.official || entry.official.price <= 0) continue
-    const pct = (entry.site.price / entry.official.price) * 100
-    if (!saving || pct < saving.pct) saving = { site: entry.site, pct }
-  }
+  const bestX = xOf(best, metric.value)
+  const dailyX = xOf(daily, metric.value)
+  const ratio = dailyX > 0 ? Math.max(1, Math.round(bestX / dailyX)) : 1
 
-  const cards = [
+  return [
     {
       key: 'best',
       label: t('pareto.spotlight.best'),
       model: best.modelName,
       creator: best.creator,
-      note: t('pareto.spotlight.bestNote', { index: best.index })
+      note: best.index > runnerUp.index
+        ? t('pareto.spotlight.bestNote', { index: best.index, diff: best.index - runnerUp.index })
+        : t('pareto.spotlight.bestNoteTie', { index: best.index })
+    },
+    {
+      key: 'daily',
+      label: t('pareto.spotlight.daily'),
+      model: daily.modelName,
+      creator: daily.creator,
+      note: t('pareto.spotlight.dailyNote', { index: daily.index, ratio })
     },
     {
       key: 'value',
       label: t('pareto.spotlight.value'),
       model: value.modelName,
       creator: value.creator,
-      note: t('pareto.spotlight.valueNote', { index: value.index, price: formatUsd(value.price) })
+      note: t('pareto.spotlight.valueNote', { score: pointsPerDollar(value, metric.value).toFixed(1) })
     }
   ]
-
-  if (saving) {
-    cards.push({
-      key: 'saving',
-      label: t('pareto.spotlight.saving'),
-      model: saving.site.modelName,
-      creator: saving.site.creator,
-      note: t('pareto.spotlight.savingNote', { pct: saving.pct.toFixed(0) })
-    })
-  }
-
-  return cards
 })
 
-const topRows = computed(() => {
-  const seen = new Set<string>()
-  const rows: ParetoPoint[] = []
-  for (const point of [...sitePoints.value].sort((a, b) => b.index - a.index)) {
-    if (seen.has(point.modelId)) continue
-    seen.add(point.modelId)
-    rows.push(point)
-  }
-  return rows.slice(0, 15).map((point) => ({ point }))
-})
+const topRows = computed(() =>
+  [...siteTop.value]
+    .sort((a, b) => b.index - a.index)
+    .slice(0, 15)
+    .map((point) => ({ point }))
+)
 
 const chartLabels = computed(() => ({
   index: t('pareto.axis.index'),
-  price: t('pareto.axis.price'),
+  price: metric.value === 'task' ? t('pareto.axis.priceTask') : t('pareto.axis.priceToken'),
   official: t('pareto.legend.official'),
   site: t('pareto.legend.site'),
   group: t('pareto.axis.group'),
+  level: t('pareto.axis.level'),
   empty: t('pareto.state.empty')
 }))
 

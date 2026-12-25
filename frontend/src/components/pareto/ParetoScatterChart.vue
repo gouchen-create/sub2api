@@ -1,10 +1,10 @@
 <!--
   帕累托散点图：横轴价格（对数），纵轴智力分。
 
-  移植自本地 ai-pareto 项目的 ParetoChart.vue，做了三处适配：
-  1. 色板/文字色跟随平台深浅色（darkMode: 'class'），不再写死浅色；
-  2. 只保留「价格 vs 智力」一种口径，去掉了单任务成本那一套；
-  3. 所有面向用户的文案来自 props.labels，由页面注入 i18n 文案。
+  移植自本地 ai-pareto 的 ParetoChart.vue，并做了三处适配：
+  1. 色板/文字色跟随平台深浅色（darkMode: 'class'）；
+  2. 横轴支持两种口径（单任务成本 / 每 1M tokens 价格），由 metric 决定；
+  3. 文案全部来自 props.labels，由页面注入 i18n。
 -->
 <template>
   <div ref="wrap" class="relative w-full" :style="{ height: height + 'px' }">
@@ -31,8 +31,8 @@ import {
   type TooltipItem
 } from 'chart.js'
 import { Scatter } from 'vue-chartjs'
-import { computeFrontier, formatUsd } from '@/lib/pareto/frontier'
-import type { ParetoPoint } from '@/lib/pareto/types'
+import { computeFrontier, formatUsd, xOf } from '@/lib/pareto/frontier'
+import type { ParetoMetric, ParetoPoint } from '@/lib/pareto/types'
 import { creatorColor } from '@/lib/pareto/colors'
 
 ChartJS.register(
@@ -47,7 +47,9 @@ ChartJS.register(
 
 const props = defineProps<{
   points: ParetoPoint[]
-  /** 悬停/固定高亮的模型 id（同族两套点一起亮） */
+  /** 横轴口径 */
+  metric: ParetoMetric
+  /** 悬停/固定高亮的模型 id（同族各等级一起亮） */
   highlightModel?: string | null
   height?: number
   labels: {
@@ -56,6 +58,7 @@ const props = defineProps<{
     official: string
     site: string
     group: string
+    level: string
     empty: string
   }
 }>()
@@ -84,7 +87,6 @@ onMounted(() => {
     })
     observer.observe(wrap.value)
   }
-  // 首帧容器可能还没量到宽度，chart.js 会画出一张空白画布。
   requestAnimationFrame(() => requestAnimationFrame(() => chartRef.value?.chart?.resize()))
 })
 
@@ -97,12 +99,11 @@ onBeforeUnmount(() => {
 
 const colors = computed(() => ({
   text: isDark.value ? '#cbd5e1' : '#4b5563',
-  strong: isDark.value ? '#f8fafc' : '#111827',
   grid: isDark.value ? 'rgba(148,163,184,0.22)' : 'rgba(107,114,128,0.22)',
   quadrantCheap: isDark.value ? 'rgba(20,184,166,0.12)' : 'rgba(151,214,178,0.30)',
   quadrantBad: isDark.value ? 'rgba(148,163,184,0.08)' : 'rgba(148,163,184,0.13)',
-  familyLine: isDark.value ? 'rgba(226,232,240,0.20)' : 'rgba(17,24,39,0.16)',
-  familyLineActive: isDark.value ? 'rgba(45,212,191,0.85)' : 'rgba(17,24,39,0.75)',
+  familyLine: isDark.value ? 'rgba(226,232,240,0.18)' : 'rgba(17,24,39,0.14)',
+  familyLineActive: isDark.value ? 'rgba(45,212,191,0.85)' : 'rgba(17,24,39,0.6)',
   frontierOfficial: isDark.value ? 'rgba(203,213,225,0.9)' : 'rgba(55,65,81,0.85)',
   frontierSite: '#14b8a6'
 }))
@@ -116,8 +117,8 @@ const ySplit = computed(() => yMax.value / 2)
 const officialPoints = computed(() => props.points.filter((point) => !point.isSite))
 const sitePoints = computed(() => props.points.filter((point) => point.isSite))
 
-const officialFrontier = computed(() => computeFrontier(officialPoints.value))
-const siteFrontier = computed(() => computeFrontier(sitePoints.value))
+const officialFrontier = computed(() => computeFrontier(officialPoints.value, props.metric))
+const siteFrontier = computed(() => computeFrontier(sitePoints.value, props.metric))
 
 const creators = computed(() => [...new Set(props.points.map((point) => point.creator))])
 
@@ -137,20 +138,33 @@ const series = computed(() => {
   return list
 })
 
-/** 同一模型的两套点连一条竖线，直观看出「换成我们便宜多少」。 */
-const pairs = computed(() => {
-  const byModel = new Map<string, { official?: ParetoPoint; site?: ParetoPoint }>()
+/** 同一模型同一等级的两套点连一条虚线；同一模型的各等级再连一条浅色线。 */
+const levelPairs = computed(() => {
+  const byKey = new Map<string, { official?: ParetoPoint; site?: ParetoPoint }>()
   for (const point of props.points) {
-    const entry = byModel.get(point.modelId) ?? {}
+    const key = point.modelId + '::' + point.level
+    const entry = byKey.get(key) ?? {}
     if (point.isSite) entry.site = point
     else entry.official = point
-    byModel.set(point.modelId, entry)
+    byKey.set(key, entry)
   }
-  return [...byModel.entries()]
-    .map(([modelId, entry]) => ({ modelId, ...entry }))
-    .filter((entry): entry is { modelId: string; official: ParetoPoint; site: ParetoPoint } =>
-      Boolean(entry.official && entry.site)
-    )
+  return [...byKey.values()].filter((entry) => entry.official && entry.site) as Array<{
+    official: ParetoPoint
+    site: ParetoPoint
+  }>
+})
+
+const families = computed(() => {
+  const grouped = new Map<string, ParetoPoint[]>()
+  for (const point of props.points) {
+    const key = point.modelId + (point.isSite ? '::site' : '::official')
+    const list = grouped.get(key) ?? []
+    list.push(point)
+    grouped.set(key, list)
+  }
+  return [...grouped.values()]
+    .filter((rows) => rows.length > 1)
+    .map((rows) => [...rows].sort((a, b) => xOf(a, props.metric) - xOf(b, props.metric)))
 })
 
 function geometricMean(values: number[]): number | null {
@@ -161,13 +175,13 @@ function geometricMean(values: number[]): number | null {
 }
 
 const splitPrice = computed(() => {
-  const officialMean = geometricMean(officialPoints.value.map((point) => point.price))
-  const siteMean = geometricMean(sitePoints.value.map((point) => point.price))
+  const officialMean = geometricMean(officialPoints.value.map((point) => xOf(point, props.metric)))
+  const siteMean = geometricMean(sitePoints.value.map((point) => xOf(point, props.metric)))
   return officialMean ?? siteMean ?? null
 })
 
 const bounds = computed(() => {
-  const values = props.points.map((point) => point.price).filter((value) => value > 0)
+  const values = props.points.map((point) => xOf(point, props.metric)).filter((value) => value > 0)
   if (!values.length) return { min: 0.01, max: 10 }
   return { min: Math.min(...values) * 0.15, max: Math.max(...values) * 1.6 }
 })
@@ -196,23 +210,23 @@ const chartData = computed<ChartData<'scatter'>>({
       const active = hoveredModel.value
       return {
         label: (group.isSite ? 'site::' : 'official::') + group.creator,
-        data: group.rows.map((point) => ({ x: point.price, y: point.index })),
+        data: group.rows.map((point) => ({ x: xOf(point, props.metric), y: point.index })),
         showLine: false,
         pointStyle: group.isSite ? ('rectRot' as const) : ('circle' as const),
         pointRadius: (ctx) => {
           const row = group.rows[ctx.dataIndex]
-          if (active) return row?.modelId === active ? 7 : 4
-          return 5.5
+          if (active) return row?.modelId === active ? 6 : 3.5
+          return row?.isTopLevel ? 5 : 4
         },
-        pointHoverRadius: 8,
-        pointHitRadius: 14,
+        pointHoverRadius: 7,
+        pointHitRadius: 12,
         pointBackgroundColor: (ctx) => {
           const row = group.rows[ctx.dataIndex]
-          if (active && row?.modelId !== active) return withAlpha(base, 0.2)
+          if (active && row?.modelId !== active) return withAlpha(base, 0.18)
           return base
         },
         pointBorderColor: isDark.value ? '#0f172a' : '#ffffff',
-        pointBorderWidth: 1.2
+        pointBorderWidth: 1
       }
     })
     return { datasets }
@@ -232,7 +246,7 @@ function withAlpha(hex: string, alpha: number): string {
 
 const metaByDataset = computed(() => series.value.map((group) => group.rows))
 
-/** 四象限：竖线取两套点的几何均价，横线取纵轴一半。 */
+/** 四象限：竖线取官方点的几何均价，横线取纵轴一半。 */
 const quadrantPlugin: Plugin<'scatter'> = {
   id: 'paretoQuadrant',
   beforeDatasetsDraw(chart) {
@@ -257,7 +271,7 @@ const quadrantPlugin: Plugin<'scatter'> = {
     ctx.stroke()
 
     ctx.strokeStyle = colors.value.frontierOfficial
-    ctx.lineWidth = 1.3
+    ctx.lineWidth = 1.2
     ctx.setLineDash([])
     ctx.beginPath()
     ctx.moveTo(splitX, chartArea.top)
@@ -267,22 +281,39 @@ const quadrantPlugin: Plugin<'scatter'> = {
   }
 }
 
-/** 官方价 ↔ 本站价的竖线：同分不同价，一眼看出差距。 */
+/** 同一模型各等级之间的浅色连线 + 官方↔本站的虚线。 */
 const pairPlugin: Plugin<'scatter'> = {
   id: 'paretoPairs',
   beforeDatasetsDraw(chart) {
     const { ctx } = chart
     ctx.save()
-    for (const pair of pairs.value) {
-      const active = !hoveredModel.value || pair.modelId === hoveredModel.value
-      ctx.strokeStyle = active && hoveredModel.value ? colors.value.familyLineActive : colors.value.familyLine
-      ctx.lineWidth = active && hoveredModel.value ? 1.6 : 1
-      ctx.setLineDash([4, 3])
+
+    for (const rows of families.value) {
+      const active = hoveredModel.value !== null && rows[0]!.modelId === hoveredModel.value
+      ctx.strokeStyle = active ? colors.value.familyLineActive : colors.value.familyLine
+      ctx.lineWidth = active ? 1.6 : 1
+      ctx.setLineDash([])
       ctx.beginPath()
-      ctx.moveTo(chart.scales.x.getPixelForValue(pair.official.price), chart.scales.y.getPixelForValue(pair.official.index))
-      ctx.lineTo(chart.scales.x.getPixelForValue(pair.site.price), chart.scales.y.getPixelForValue(pair.site.index))
+      rows.forEach((point, index) => {
+        const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
+        const py = chart.scales.y.getPixelForValue(point.index)
+        if (index === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      })
       ctx.stroke()
     }
+
+    for (const pair of levelPairs.value) {
+      const active = !hoveredModel.value || pair.site.modelId === hoveredModel.value
+      ctx.strokeStyle = active && hoveredModel.value ? colors.value.familyLineActive : colors.value.familyLine
+      ctx.lineWidth = active && hoveredModel.value ? 1.4 : 0.9
+      ctx.setLineDash([3, 3])
+      ctx.beginPath()
+      ctx.moveTo(chart.scales.x.getPixelForValue(xOf(pair.official, props.metric)), chart.scales.y.getPixelForValue(pair.official.index))
+      ctx.lineTo(chart.scales.x.getPixelForValue(xOf(pair.site, props.metric)), chart.scales.y.getPixelForValue(pair.site.index))
+      ctx.stroke()
+    }
+
     ctx.restore()
   }
 }
@@ -291,7 +322,7 @@ const pairPlugin: Plugin<'scatter'> = {
 const frontierPlugin: Plugin<'scatter'> = {
   id: 'paretoFrontier',
   beforeDatasetsDraw(chart) {
-    const { ctx, chartArea } = chart
+    const { ctx } = chart
     const drawPath = (points: ParetoPoint[], color: string) => {
       if (points.length < 2) return
       ctx.beginPath()
@@ -299,7 +330,7 @@ const frontierPlugin: Plugin<'scatter'> = {
       ctx.lineWidth = 1.8
       ctx.setLineDash([5, 4])
       points.forEach((point, index) => {
-        const px = chart.scales.x.getPixelForValue(point.price)
+        const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
         const py = chart.scales.y.getPixelForValue(point.index)
         if (index > 0) ctx.lineTo(px, chart.scales.y.getPixelForValue(points[index - 1]!.index))
         else ctx.moveTo(px, py)
@@ -307,14 +338,13 @@ const frontierPlugin: Plugin<'scatter'> = {
       })
       ctx.stroke()
       ctx.setLineDash([])
-      void chartArea
     }
     drawPath(officialFrontier.value, colors.value.frontierOfficial)
     drawPath(siteFrontier.value, colors.value.frontierSite)
   }
 }
 
-/** 标签：二维避让，放不下就不画（避免 41 个点糊成一团）。 */
+/** 标签：每个点都试一次，二维避让，放不下就不画。 */
 const labelPlugin: Plugin<'scatter'> = {
   id: 'paretoLabels',
   afterDatasetsDraw(chart) {
@@ -324,36 +354,25 @@ const labelPlugin: Plugin<'scatter'> = {
     const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
       placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
 
-    const hasSite = new Set(props.points.filter((point) => point.isSite).map((point) => point.modelId))
-    // 只标「有意义」的点：两条前沿上的模型 + 智力前 3 名。全标会把中间糊成一团。
-    const labelled = new Set(
-      [...officialFrontier.value, ...siteFrontier.value].map((point) => point.modelId)
-    )
-    const topThree = new Set(
-      [...props.points]
-        .filter((point) => point.isSite)
-        .sort((a, b) => b.index - a.index)
-        .slice(0, 3)
-        .map((point) => point.modelId)
-    )
-    const rows = props.points
-      .filter((point) => point.isTopLevel && (point.isSite || !hasSite.has(point.modelId)))
-      .filter((point) => labelled.has(point.modelId) || topThree.has(point.modelId))
-      .sort((a, b) => b.index - a.index)
+    // 先标最高等级（用户真正会买的档），再按分数补齐；总数封顶，避免糊成一团。
+    const rows = [...props.points]
+      .sort((a, b) => Number(b.isTopLevel) - Number(a.isTopLevel) || b.index - a.index)
+      .slice(0, 70)
+    const fontSize = props.points.length > 120 ? 8 : props.points.length > 60 ? 8.5 : 9.5
 
     for (const point of rows) {
       if (hoveredModel.value && point.modelId !== hoveredModel.value) continue
-      const px = chart.scales.x.getPixelForValue(point.price)
+      const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
       const py = chart.scales.y.getPixelForValue(point.index)
-      const fontSize = rows.length > 32 ? 9 : 9.5
       ctx.font = fontSize + 'px Inter, "PingFang SC", "Microsoft YaHei", sans-serif'
-      const text = point.modelName
+      const siteTag = point.isSite ? ' (本站' + (point.level === 'default' ? '' : ' ' + point.level) + ')' : ''
+      const text = point.modelName + (siteTag || (point.level !== 'default' ? ' (' + point.level + ')' : ''))
       const width = ctx.measureText(text).width
-      // 本站点优先放左边（官方点在右），官方点优先放右边；四个方向轮着试，尽量多标几个。
-      const left = { dx: -width - 8, dy: 0, align: 'left' as const, baseline: 'middle' as const }
-      const right = { dx: 8, dy: 0, align: 'left' as const, baseline: 'middle' as const }
-      const above = { dx: -width / 2, dy: -11, align: 'center' as const, baseline: 'middle' as const }
-      const below = { dx: -width / 2, dy: 11, align: 'center' as const, baseline: 'middle' as const }
+
+      const left = { dx: -width - 5, dy: 0, align: 'left' as const }
+      const right = { dx: 5, dy: 0, align: 'left' as const }
+      const above = { dx: -width / 2, dy: -9, align: 'center' as const }
+      const below = { dx: -width / 2, dy: 9, align: 'center' as const }
       const candidates = point.isSite ? [left, above, below, right] : [right, above, below, left]
 
       for (const candidate of candidates) {
@@ -363,11 +382,11 @@ const labelPlugin: Plugin<'scatter'> = {
           x2: px + candidate.dx + width + 2,
           y2: py + candidate.dy + 3
         }
-        if (rect.x1 < chart.chartArea.left || rect.x2 > chart.chartArea.right) continue
+        if (rect.x1 < chart.chartArea.left - 4 || rect.x2 > chart.chartArea.right + 4) continue
         if (overlaps(rect)) continue
         placed.push(rect)
         ctx.fillStyle = colors.value.text
-        ctx.textBaseline = candidate.baseline
+        ctx.textBaseline = 'middle'
         ctx.textAlign = candidate.align
         ctx.fillText(text, px + candidate.dx, py + candidate.dy)
         break
@@ -400,7 +419,7 @@ const chartOptions = computed<ChartOptions<'scatter'>>(() => {
           autoSkip: false,
           maxRotation: 0,
           minRotation: 0,
-          font: { size: 10 },
+          font: { size: 9 },
           callback: (value) => (ticks.value.includes(Number(value)) ? formatUsd(Number(value)) : '')
         },
         title: { display: true, text: props.labels.price, color: colors.value.text, font: { size: 10 } }
@@ -410,7 +429,7 @@ const chartOptions = computed<ChartOptions<'scatter'>>(() => {
         max: yMax.value,
         grid: { color: colors.value.grid, drawTicks: false },
         border: { display: false },
-        ticks: { color: colors.value.text, stepSize: 10, font: { size: 10 } },
+        ticks: { color: colors.value.text, stepSize: 10, font: { size: 9 } },
         title: { display: true, text: props.labels.index, color: colors.value.text, font: { size: 10 } }
       }
     },
@@ -425,20 +444,19 @@ const chartOptions = computed<ChartOptions<'scatter'>>(() => {
         padding: 8,
         callbacks: {
           title: (items: TooltipItem<'scatter'>[]) => {
-            const index = items[0]?.datasetIndex ?? 0
-            const row = metaByDataset.value[index]?.[items[0]?.dataIndex ?? 0]
+            const row = metaByDataset.value[items[0]?.datasetIndex ?? 0]?.[items[0]?.dataIndex ?? 0]
             return row ? row.modelName : ''
           },
           label: (item: TooltipItem<'scatter'>) => {
             const row = metaByDataset.value[item.datasetIndex]?.[item.dataIndex]
             if (!row) return ''
-            const lines = [
+            return [
               props.labels.index + ': ' + row.index,
-              props.labels.price + ': ' + formatUsd(row.price),
+              props.labels.level + ': ' + row.level,
+              props.labels.price + ': ' + formatUsd(xOf(row, props.metric)),
               (row.isSite ? props.labels.site : props.labels.official) +
                 (row.groupName ? ' · ' + props.labels.group + ': ' + row.groupName : '')
             ]
-            return lines
           }
         }
       }

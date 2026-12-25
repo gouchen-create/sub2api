@@ -1,17 +1,22 @@
 /**
  * 帕累托曲线页面的数据契约。
  *
- * 一个「点」= 一个模型在某个思考等级下的一次测量：横轴是价格，纵轴是智力分。
- * 官方价与本站价各自是一套点（同一个指数，只有价格不同），所以用 isSite 区分。
+ * 一个「点」= 某模型在某个思考等级下的一次测量：横轴是价格，纵轴是智力分。
+ * 和本地 ai-pareto 一致，官方价与本站价各是一套点（同分不同价），用 isSite 区分。
+ * 横轴支持两种口径：单任务成本（跑一次智力测试要多少钱）与 token 价格（1M 输入+输出）。
  */
 
-/** 横轴口径。token = 每 1M tokens（输入 + 输出）的价格。 */
-export type ParetoMetric = 'token'
+export type ParetoMetric = 'task' | 'token'
 
 /** 智力指数快照里的一个思考等级。 */
 export interface ParetoLevel {
   level: string
   index: number
+  /** 官方跑一次 AA 智力测试的成本（USD） */
+  costPerTask: number
+  /** 官方每百万 token 价（USD），AA 按等级分别记录 */
+  priceIn: number
+  priceOut: number
 }
 
 /** 智力指数快照里的一个模型（取自 Artificial Analysis）。 */
@@ -39,14 +44,16 @@ export interface ParetoPoint {
   modelId: string
   modelName: string
   creator: string
-  /** AA 的思考等级；平台模型没有等级概念时固定为 top */
+  /** AA 的思考等级 */
   level: string
-  /** 是不是该模型的最高等级（图表默认只画最高等级） */
+  /** 是不是该模型的最高等级 */
   isTopLevel: boolean
   index: number
-  /** 横轴取值：USD / 1M tokens（输入 + 输出） */
-  price: number
-  /** true = 本站实收价那一套点 */
+  /** 每 1M tokens（输入 + 输出）的价格，USD */
+  priceToken: number
+  /** 跑一次智力测试的成本，USD */
+  priceTask: number
+  /** true = 本站价那一套点 */
   isSite: boolean
   /** 本站价来自哪个分组（取最便宜的那个） */
   groupName?: string
@@ -61,4 +68,6 @@ export interface ParetoBuildResult {
   missingPrice: string[]
   /** 指数快照的抓取时间，页面上标数据新鲜度 */
   indexFetchedAt: string
+  /** 有等级数据的模型数 */
+  modelCount: number
 }

@@ -2,7 +2,7 @@
   "source": "artificial-analysis",
   "indexVersion": 5,
   "fetchedAt": "2026-12-14T12:18:04.988Z",
-  "note": "AI 模型智力指数快照（Artificial Analysis Intelligence Index），按模型 id 对齐平台在售模型；新模型需人工补 index",
+  "note": "AI 模型智力指数快照（Artificial Analysis Intelligence Index）。levels 里带每个思考等级的 index、官方每百万 token 价（priceIn/priceOut）与跑一次测试的官方成本（costPerTask），本站的单任务成本按「同比例缩放」换算。",
   "families": [
     {
       "id": "claude-fable-5-2",
@@ -11,23 +11,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 54
+          "index": 54,
+          "costPerTask": 3.1,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "medium",
-          "index": 56
+          "index": 56,
+          "costPerTask": 3.8,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "high",
-          "index": 62
+          "index": 62,
+          "costPerTask": 9.08,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "xhigh",
-          "index": 62
+          "index": 62,
+          "costPerTask": 14.83,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "max",
-          "index": 65
+          "index": 65,
+          "costPerTask": 26.54,
+          "priceIn": 8,
+          "priceOut": 40
         }
       ]
     },
@@ -38,27 +53,45 @@
       "levels": [
         {
           "level": "persistent",
-          "index": 63
+          "index": 63,
+          "costPerTask": 18.53,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "low",
-          "index": 43
+          "index": 43,
+          "costPerTask": 0.39,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "medium",
-          "index": 57
+          "index": 57,
+          "costPerTask": 1.01,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "high",
-          "index": 61
+          "index": 61,
+          "costPerTask": 1.95,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "xhigh",
-          "index": 62
+          "index": 62,
+          "costPerTask": 2.74,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "max",
-          "index": 64
+          "index": 64,
+          "costPerTask": 6.13,
+          "priceIn": 8,
+          "priceOut": 40
         }
       ]
     },
@@ -69,19 +102,31 @@
       "levels": [
         {
           "level": "low",
-          "index": 44
+          "index": 44,
+          "costPerTask": 0.88,
+          "priceIn": 3,
+          "priceOut": 15
         },
         {
           "level": "medium",
-          "index": 55
+          "index": 55,
+          "costPerTask": 1.9,
+          "priceIn": 3,
+          "priceOut": 15
         },
         {
           "level": "high",
-          "index": 60
+          "index": 60,
+          "costPerTask": 3.74,
+          "priceIn": 3,
+          "priceOut": 15
         },
         {
           "level": "xhigh",
-          "index": 62
+          "index": 62,
+          "costPerTask": 6.44,
+          "priceIn": 3,
+          "priceOut": 15
         }
       ]
     },
@@ -92,23 +137,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 46
+          "index": 46,
+          "costPerTask": 0.66,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "medium",
-          "index": 57
+          "index": 57,
+          "costPerTask": 1.62,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "high",
-          "index": 60
+          "index": 60,
+          "costPerTask": 2.07,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "xhigh",
-          "index": 62
+          "index": 62,
+          "costPerTask": 2.52,
+          "priceIn": 8,
+          "priceOut": 40
         },
         {
           "level": "max",
-          "index": 62
+          "index": 62,
+          "costPerTask": 4,
+          "priceIn": 8,
+          "priceOut": 40
         }
       ]
     },
@@ -119,15 +179,24 @@
       "levels": [
         {
           "level": "low",
-          "index": 54
+          "index": 54,
+          "costPerTask": 7.19,
+          "priceIn": 4,
+          "priceOut": 20
         },
         {
           "level": "medium",
-          "index": 58
+          "index": 58,
+          "costPerTask": 6.59,
+          "priceIn": 4,
+          "priceOut": 20
         },
         {
           "level": "high",
-          "index": 60
+          "index": 60,
+          "costPerTask": 7.76,
+          "priceIn": 4,
+          "priceOut": 20
         }
       ]
     },
@@ -138,23 +207,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 35
+          "index": 35,
+          "costPerTask": 0.98,
+          "priceIn": 4,
+          "priceOut": 20
         },
         {
           "level": "medium",
-          "index": 48
+          "index": 48,
+          "costPerTask": 2.45,
+          "priceIn": 4,
+          "priceOut": 20
         },
         {
           "level": "high",
-          "index": 52
+          "index": 52,
+          "costPerTask": 3.46,
+          "priceIn": 4,
+          "priceOut": 20
         },
         {
           "level": "xhigh",
-          "index": 58
+          "index": 58,
+          "costPerTask": 6.05,
+          "priceIn": 4,
+          "priceOut": 20
         },
         {
           "level": "max",
-          "index": 59
+          "index": 59,
+          "costPerTask": 10.04,
+          "priceIn": 4,
+          "priceOut": 20
         }
       ]
     },
@@ -165,23 +249,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 43
+          "index": 43,
+          "costPerTask": 1.54,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "medium",
-          "index": 52
+          "index": 52,
+          "costPerTask": 3,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "high",
-          "index": 55
+          "index": 55,
+          "costPerTask": 3.45,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "xhigh",
-          "index": 55
+          "index": 55,
+          "costPerTask": 3.91,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "max",
-          "index": 57
+          "index": 57,
+          "costPerTask": 7.09,
+          "priceIn": 10,
+          "priceOut": 50
         }
       ]
     },
@@ -192,23 +291,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 41
+          "index": 41,
+          "costPerTask": 0.18,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "medium",
-          "index": 52
+          "index": 52,
+          "costPerTask": 0.41,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "high",
-          "index": 55
+          "index": 55,
+          "costPerTask": 0.56,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "xhigh",
-          "index": 56
+          "index": 56,
+          "costPerTask": 0.65,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "max",
-          "index": 57
+          "index": 57,
+          "costPerTask": 1.01,
+          "priceIn": 2,
+          "priceOut": 10
         }
       ]
     },
@@ -219,23 +333,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 26
+          "index": 26,
+          "costPerTask": 0.51,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "medium",
-          "index": 31
+          "index": 31,
+          "costPerTask": 0.78,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "high",
-          "index": 41
+          "index": 41,
+          "costPerTask": 1.64,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "xhigh",
-          "index": 50
+          "index": 50,
+          "costPerTask": 4.09,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "max",
-          "index": 55
+          "index": 55,
+          "costPerTask": 10.02,
+          "priceIn": 2,
+          "priceOut": 10
         }
       ]
     },
@@ -246,23 +375,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 35
+          "index": 35,
+          "costPerTask": 0.17,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "medium",
-          "index": 46
+          "index": 46,
+          "costPerTask": 0.38,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "high",
-          "index": 50
+          "index": 50,
+          "costPerTask": 0.64,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "xhigh",
-          "index": 52
+          "index": 52,
+          "costPerTask": 0.85,
+          "priceIn": 2,
+          "priceOut": 10
         },
         {
           "level": "max",
-          "index": 55
+          "index": 55,
+          "costPerTask": 1.46,
+          "priceIn": 2,
+          "priceOut": 10
         }
       ]
     },
@@ -273,19 +417,31 @@
       "levels": [
         {
           "level": "low",
-          "index": 27
+          "index": 27,
+          "costPerTask": 0.37,
+          "priceIn": 1.5,
+          "priceOut": 7.5
         },
         {
           "level": "medium",
-          "index": 41
+          "index": 41,
+          "costPerTask": 0.8,
+          "priceIn": 1.5,
+          "priceOut": 7.5
         },
         {
           "level": "high",
-          "index": 51
+          "index": 51,
+          "costPerTask": 1.87,
+          "priceIn": 1.5,
+          "priceOut": 7.5
         },
         {
           "level": "xhigh",
-          "index": 54
+          "index": 54,
+          "costPerTask": 3.16,
+          "priceIn": 1.5,
+          "priceOut": 7.5
         }
       ]
     },
@@ -296,27 +452,45 @@
       "levels": [
         {
           "level": "non-reasoning",
-          "index": 30
+          "index": 30,
+          "costPerTask": 0.23,
+          "priceIn": 1,
+          "priceOut": 5
         },
         {
           "level": "low",
-          "index": 29
+          "index": 29,
+          "costPerTask": 0.0713,
+          "priceIn": 1,
+          "priceOut": 5
         },
         {
           "level": "medium",
-          "index": 38
+          "index": 38,
+          "costPerTask": 0.17,
+          "priceIn": 1,
+          "priceOut": 5
         },
         {
           "level": "high",
-          "index": 43
+          "index": 43,
+          "costPerTask": 0.26,
+          "priceIn": 1,
+          "priceOut": 5
         },
         {
           "level": "xhigh",
-          "index": 45
+          "index": 45,
+          "costPerTask": 0.4,
+          "priceIn": 1,
+          "priceOut": 5
         },
         {
           "level": "max",
-          "index": 51
+          "index": 51,
+          "costPerTask": 0.96,
+          "priceIn": 1,
+          "priceOut": 5
         }
       ]
     },
@@ -327,11 +501,17 @@
       "levels": [
         {
           "level": "medium",
-          "index": 48
+          "index": 48,
+          "costPerTask": 8.63,
+          "priceIn": 4,
+          "priceOut": 20
         },
         {
           "level": "high",
-          "index": 51
+          "index": 51,
+          "costPerTask": 7.06,
+          "priceIn": 4,
+          "priceOut": 20
         }
       ]
     },
@@ -342,23 +522,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 39
+          "index": 39,
+          "costPerTask": 4.47,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "medium",
-          "index": 43
+          "index": 43,
+          "costPerTask": 5.56,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "high",
-          "index": 47
+          "index": 47,
+          "costPerTask": 7.54,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "xhigh",
-          "index": 50
+          "index": 50,
+          "costPerTask": 10.85,
+          "priceIn": 10,
+          "priceOut": 50
         },
         {
           "level": "max",
-          "index": 49
+          "index": 49,
+          "costPerTask": 12.99,
+          "priceIn": 10,
+          "priceOut": 50
         }
       ]
     },
@@ -369,7 +564,10 @@
       "levels": [
         {
           "level": "max",
-          "index": 44
+          "index": 44,
+          "costPerTask": 3.28,
+          "priceIn": 2,
+          "priceOut": 10
         }
       ]
     },
@@ -380,7 +578,10 @@
       "levels": [
         {
           "level": "default",
-          "index": 43
+          "index": 43,
+          "costPerTask": 3.27,
+          "priceIn": 1.5,
+          "priceOut": 4.5
         }
       ]
     },
@@ -391,15 +592,24 @@
       "levels": [
         {
           "level": "low",
-          "index": 31
+          "index": 31,
+          "costPerTask": 2.71,
+          "priceIn": 1.4,
+          "priceOut": 4.4
         },
         {
           "level": "high",
-          "index": 36
+          "index": 36,
+          "costPerTask": 3.3,
+          "priceIn": 1.4,
+          "priceOut": 4.4
         },
         {
           "level": "max",
-          "index": 42
+          "index": 42,
+          "costPerTask": 5.08,
+          "priceIn": 1.4,
+          "priceOut": 4.4
         }
       ]
     },
@@ -410,23 +620,38 @@
       "levels": [
         {
           "level": "low",
-          "index": 19
+          "index": 19,
+          "costPerTask": 0.12,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "medium",
-          "index": 25
+          "index": 25,
+          "costPerTask": 0.34,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "high",
-          "index": 30
+          "index": 30,
+          "costPerTask": 0.66,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "xhigh",
-          "index": 35
+          "index": 35,
+          "costPerTask": 1.09,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "max",
-          "index": 37
+          "index": 37,
+          "costPerTask": 1.87,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         }
       ]
     },
@@ -437,15 +662,24 @@
       "levels": [
         {
           "level": "low",
-          "index": 31
+          "index": 31,
+          "costPerTask": 3.72,
+          "priceIn": 2,
+          "priceOut": 6
         },
         {
           "level": "high",
-          "index": 35
+          "index": 35,
+          "costPerTask": 9.39,
+          "priceIn": 2,
+          "priceOut": 6
         },
         {
           "level": "xhigh",
-          "index": 35
+          "index": 35,
+          "costPerTask": 12.43,
+          "priceIn": 2,
+          "priceOut": 6
         }
       ]
     },
@@ -456,7 +690,10 @@
       "levels": [
         {
           "level": "0902",
-          "index": 34
+          "index": 34,
+          "costPerTask": 10.03,
+          "priceIn": 2,
+          "priceOut": 6
         }
       ]
     },
@@ -467,15 +704,24 @@
       "levels": [
         {
           "level": "non-reasoning",
-          "index": 19
+          "index": 19,
+          "costPerTask": 0.43,
+          "priceIn": 0.3,
+          "priceOut": 1.2
         },
         {
           "level": "high",
-          "index": 29
+          "index": 29,
+          "costPerTask": 0.46,
+          "priceIn": 0.3,
+          "priceOut": 1.2
         },
         {
           "level": "max",
-          "index": 32
+          "index": 32,
+          "costPerTask": 0.6,
+          "priceIn": 0.3,
+          "priceOut": 1.2
         }
       ]
     },
@@ -486,7 +732,10 @@
       "levels": [
         {
           "level": "max",
-          "index": 32
+          "index": 32,
+          "costPerTask": 3.87,
+          "priceIn": 2,
+          "priceOut": 12
         }
       ]
     },
@@ -497,11 +746,17 @@
       "levels": [
         {
           "level": "low",
-          "index": 23
+          "index": 23,
+          "costPerTask": 1.57,
+          "priceIn": 1.4,
+          "priceOut": 4.4
         },
         {
           "level": "max",
-          "index": 32
+          "index": 32,
+          "costPerTask": 5.01,
+          "priceIn": 1.4,
+          "priceOut": 4.4
         }
       ]
     },
@@ -512,7 +767,10 @@
       "levels": [
         {
           "level": "max",
-          "index": 28
+          "index": 28,
+          "costPerTask": 0.58,
+          "priceIn": 0.15,
+          "priceOut": 0.5
         }
       ]
     },
@@ -523,27 +781,45 @@
       "levels": [
         {
           "level": "non-reasoning",
-          "index": 9
+          "index": 9,
+          "costPerTask": 0.0985,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "low",
-          "index": 10
+          "index": 10,
+          "costPerTask": 0.0056,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "medium",
-          "index": 18
+          "index": 18,
+          "costPerTask": 0.0459,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "high",
-          "index": 21
+          "index": 21,
+          "costPerTask": 0.0845,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "xhigh",
-          "index": 23
+          "index": 23,
+          "costPerTask": 0.14,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         },
         {
           "level": "max",
-          "index": 28
+          "index": 28,
+          "costPerTask": 0.2,
+          "priceIn": 0.1,
+          "priceOut": 0.5
         }
       ]
     },
@@ -554,7 +830,10 @@
       "levels": [
         {
           "level": "max",
-          "index": 24
+          "index": 24,
+          "costPerTask": 0.34,
+          "priceIn": 0.2,
+          "priceOut": 1.2
         }
       ]
     }
