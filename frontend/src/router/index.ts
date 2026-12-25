@@ -185,17 +185,7 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'modelPlaza.title'
     }
   },
-  {
-    // 模型广场的「性价比曲线」子页：数据与广场同源（/model-plaza），不额外开后端接口。
-    path: '/model-plaza/pareto',
-    name: 'ModelPlazaPareto',
-    component: () => import('@/views/ParetoView.vue'),
-    meta: {
-      requiresAuth: false,
-      title: 'Price vs Intelligence',
-      titleKey: 'pareto.title'
-    }
-  },
+
 
   // ==================== User Routes ====================
   {
@@ -285,6 +275,18 @@ const routes: RouteRecordRaw[] = [
       title: 'Available Channels',
       titleKey: 'availableChannels.title',
       descriptionKey: 'availableChannels.description'
+    }
+  },
+  // 性价比曲线：后台内嵌页（左侧侧边栏保留），数据取 /model-plaza 的实收价 + AA 智力指数快照。
+  {
+    path: '/pareto',
+    name: 'Pareto',
+    component: () => import('@/views/ParetoView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Price vs Intelligence',
+      titleKey: 'pareto.title'
     }
   },
   // 模型广场 Pro：模型广场 / 渠道状态 V2 / 可用渠道 三合一融合页。

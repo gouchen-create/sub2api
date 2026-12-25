@@ -1,20 +1,15 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-dark-950">
-    <PlazaNavBar />
-
-    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <header class="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-3">
-            <h1 class="text-xl font-semibold text-gray-950 dark:text-white">{{ t('pareto.title') }}</h1>
-            <RouterLink
-              to="/model-plaza"
-              class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400"
-            >{{ t('pareto.backToPlaza') }}</RouterLink>
-          </div>
-          <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+  <AppLayout>
+    <div class="space-y-5">
+      <header class="flex flex-wrap items-end justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <p class="text-xs text-gray-500 dark:text-dark-400">
             {{ t('pareto.subtitle', { count: stats.count, date: stats.indexDate }) }}
           </p>
+          <RouterLink
+            to="/model-plaza"
+            class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400"
+          >{{ t('pareto.backToPlaza') }}</RouterLink>
         </div>
 
         <div class="inline-flex rounded-full border border-gray-200 p-0.5 text-xs dark:border-dark-700">
@@ -154,14 +149,14 @@
           </p>
         </footer>
       </template>
-    </main>
-  </div>
+    </div>
+  </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import PlazaNavBar from '@/components/modelPlaza/PlazaNavBar.vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
 import ParetoScatterChart from '@/components/pareto/ParetoScatterChart.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
 import indexSnapshot from '@/constants/paretoIndex.json'

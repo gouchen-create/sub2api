@@ -737,6 +737,25 @@ const PlazaProIcon = {
     )
 }
 
+// 性价比曲线：三个散点 + 一条上升的前沿线，和「模型广场 Pro」的柱状脉冲区分开。
+const ParetoIcon = {
+  render: () =>
+    h(
+      'svg',
+      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
+      [
+        h('circle', { cx: '6.75', cy: '16.5', r: '1.6' }),
+        h('circle', { cx: '12', cy: '12', r: '1.6' }),
+        h('circle', { cx: '17.25', cy: '7.5', r: '1.6' }),
+        h('path', {
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+          d: 'M4.5 19.5c3.4-.9 6.2-3.4 8.6-6.6 2.2-2.9 3.6-4.6 6.4-5.6'
+        })
+      ]
+    )
+}
+
 const ChevronDownIcon = {
   render: () =>
     h(
@@ -804,6 +823,8 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
     { path: '/model-plaza-pro', label: t('nav.modelPlazaPro'), icon: PlazaProIcon, hideInSimpleMode: true, featureFlag: flagModelPlazaPro },
+    // 性价比曲线：价格 × 智力指数的帕累托图，数据同上取自模型广场的实收价。
+    { path: '/pareto', label: t('nav.pareto'), icon: ParetoIcon, hideInSimpleMode: true },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannelsUnlessPro },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelStatusUnlessPro },
     { path: '/intelligence-check', label: t('nav.intelligenceCheck'), icon: IntelligenceCheckIcon, hideInSimpleMode: true, featureFlag: flagIntelligenceCheck },

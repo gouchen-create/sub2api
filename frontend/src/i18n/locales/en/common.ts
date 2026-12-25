@@ -210,6 +210,7 @@ export default {
     channels: 'Channels',
     availableChannels: 'Available Channels',
     modelPlaza: 'Model Plaza',
+  pareto: 'Price vs Intelligence',
     modelPlazaPro: 'Model Plaza Pro',
     subscriptions: 'Subscriptions',
     accounts: 'Accounts',

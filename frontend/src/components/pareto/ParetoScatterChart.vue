@@ -325,8 +325,20 @@ const labelPlugin: Plugin<'scatter'> = {
       placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
 
     const hasSite = new Set(props.points.filter((point) => point.isSite).map((point) => point.modelId))
+    // 只标「有意义」的点：两条前沿上的模型 + 智力前 3 名。全标会把中间糊成一团。
+    const labelled = new Set(
+      [...officialFrontier.value, ...siteFrontier.value].map((point) => point.modelId)
+    )
+    const topThree = new Set(
+      [...props.points]
+        .filter((point) => point.isSite)
+        .sort((a, b) => b.index - a.index)
+        .slice(0, 3)
+        .map((point) => point.modelId)
+    )
     const rows = props.points
       .filter((point) => point.isTopLevel && (point.isSite || !hasSite.has(point.modelId)))
+      .filter((point) => labelled.has(point.modelId) || topThree.has(point.modelId))
       .sort((a, b) => b.index - a.index)
 
     for (const point of rows) {
