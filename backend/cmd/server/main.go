@@ -171,6 +171,9 @@ func runMainServer() {
 	if app.ParetoIndex != nil {
 		app.ParetoIndex.StartWeeklySync(context.Background())
 	}
+	if app.ModelFingerprint != nil {
+		app.ModelFingerprint.StartTaskRunner(context.Background())
+	}
 
 	// 启动服务器
 	go func() {

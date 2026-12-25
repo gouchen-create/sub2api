@@ -12,7 +12,9 @@ export default {
     modelPlaceholder: 'Pick a model to check',
     tabs: {
       fingerprint: 'Fingerprint',
-      basic: 'Basic checks'
+      basic: 'Basic checks',
+      history: 'History',
+      tasks: 'Scheduled tasks'
     },
     fingerprint: {
       desc: 'Ask the model to pick a list of numbers and compare the distribution with the reference bank to guess which model actually serves the API. Three prompts per run.',
@@ -67,6 +69,39 @@ export default {
       statusFail: 'Fail',
       empty: 'No result yet'
     },
+      history: {
+        desc: 'Every fingerprint run is recorded here, including who ran it. The chart shows confidence over time for the selected model.',
+        refresh: 'Refresh',
+        trendLabel: 'Confidence',
+        colTime: 'Time',
+        colModel: 'Model',
+        colDecision: 'Decision',
+        colPrediction: 'Most likely',
+        colProbability: 'Confidence',
+        colRunner: 'Runner',
+        empty: 'No history yet'
+      },
+      tasks: {
+        desc: 'Schedule fingerprint runs for a model; results land in the history above. Tasks use the bound API key against this platform, billed to that key owner.',
+        name: 'Task name',
+        namePlaceholder: 'e.g. daily check of gpt-6.3-astra',
+        interval: 'Interval (hours)',
+        create: 'Create task',
+        created: 'Task created',
+        colName: 'Task',
+        colModel: 'Model',
+        colInterval: 'Interval',
+        colLastRun: 'Last run',
+        colStatus: 'Status',
+        colActions: 'Actions',
+        runNow: 'Run now',
+        enable: 'Enable',
+        disable: 'Disable',
+        remove: 'Delete',
+        enabled: 'Enabled',
+        disabled: 'Disabled',
+        empty: 'No scheduled tasks yet'
+      },
     error: 'Failed: {message}'
   }
 }

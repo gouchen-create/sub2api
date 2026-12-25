@@ -36,6 +36,16 @@ func RegisterAdminRoutes(
 		// 部署与运营合规确认
 		registerAdminComplianceRoutes(admin, h)
 
+		// 模型体检：定时指纹检测任务（仅管理员）
+		doctorTasks := admin.Group("/model-doctor/tasks")
+		{
+			doctorTasks.GET("", h.ModelDoctor.ListTasks)
+			doctorTasks.POST("", h.ModelDoctor.CreateTask)
+			doctorTasks.PUT("/:id", h.ModelDoctor.UpdateTask)
+			doctorTasks.DELETE("/:id", h.ModelDoctor.DeleteTask)
+			doctorTasks.POST("/:id/run", h.ModelDoctor.RunTask)
+		}
+
 		// 性价比曲线：AA 指数数据源（密钥 / 状态 / 手动同步）
 		pareto := admin.Group("/pareto")
 		{

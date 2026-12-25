@@ -12,7 +12,9 @@ export default {
     modelPlaceholder: '选择要检测的模型',
     tabs: {
       fingerprint: '指纹检测',
-      basic: '基本测试'
+      basic: '基本测试',
+      history: '历史记录',
+      tasks: '自动任务'
     },
     fingerprint: {
       desc: '让模型凭直觉列出一串数字，用参考库比对数字分布，判断接口背后到底是哪个模型。每次 3 道题。',
@@ -67,6 +69,39 @@ export default {
       statusFail: '失败',
       empty: '还没有体检结果'
     },
+      history: {
+        desc: '所有人跑过的指纹检测都会记在这里（含执行人），趋势图是所选模型历次检测的置信度。',
+        refresh: '刷新',
+        trendLabel: '置信度',
+        colTime: '时间',
+        colModel: '模型',
+        colDecision: '结论',
+        colPrediction: '最可能',
+        colProbability: '置信度',
+        colRunner: '执行人',
+        empty: '还没有历史记录'
+      },
+      tasks: {
+        desc: '定时给指定模型跑指纹检测，结果同样进入上面的历史。任务用绑定的密钥请求本平台网关，费用从该密钥主人余额扣除。',
+        name: '任务名',
+        namePlaceholder: '例如 每天检查 gpt-6.3-astra',
+        interval: '间隔（小时）',
+        create: '新建任务',
+        created: '任务已创建',
+        colName: '任务',
+        colModel: '模型',
+        colInterval: '间隔',
+        colLastRun: '上次执行',
+        colStatus: '状态',
+        colActions: '操作',
+        runNow: '立即执行',
+        enable: '启用',
+        disable: '停用',
+        remove: '删除',
+        enabled: '启用中',
+        disabled: '已停用',
+        empty: '还没有定时任务'
+      },
     error: '执行失败：{message}'
   }
 }

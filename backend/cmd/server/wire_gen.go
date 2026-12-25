@@ -314,7 +314,9 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	adminParetoIndexHandler := admin.NewParetoIndexHandler(paretoIndexService)
 	paretoIndexHandler := handler.NewParetoIndexHandler(paretoIndexService)
 	modelDoctorService := service.NewModelDoctorService()
-	modelDoctorHandler := handler.NewModelDoctorHandler(modelDoctorService)
+	modelFingerprintRepository := repository.NewModelFingerprintRepository(db)
+	modelFingerprintService := service.NewModelFingerprintService(modelFingerprintRepository, modelDoctorService, apiKeyService, configConfig.Server.Port)
+	modelDoctorHandler := handler.NewModelDoctorHandler(modelDoctorService, modelFingerprintService, userService)
 	adminHandlers := handler.ProvideAdminHandlers(dashboardHandler, adminUserHandler, groupHandler, accountHandler, adminAnnouncementHandler, dataManagementHandler, backupHandler, oAuthHandler, openAIOAuthHandler, geminiOAuthHandler, antigravityOAuthHandler, grokOAuthHandler, cnProviderHandler, proxyHandler, adminRedeemHandler, promoHandler, settingHandler, opsHandler, systemHandler, adminSubscriptionHandler, adminUsageHandler, upstreamCostSettingsHandler, usageProfitExclusionHandler, userAttributeHandler, errorPassthroughHandler, tlsFingerprintProfileHandler, pluginHandler, adminAPIKeyHandler, scheduledTestHandler, intelligenceCheckHandler, channelHandler, channelMonitorHandler, channelMonitorRequestTemplateHandler, contentModerationHandler, promptAdminHandler, paymentHandler, affiliateHandler, complianceHandler, auditLogHandler, adminParetoIndexHandler, upstreamBillingProbeService, ollamaCloudUsageService, openCodeGoUsageService, claudeResetCreditService)
 	usageRecordWorkerPool := service.NewUsageRecordWorkerPool(configConfig)
 	userMsgQueueCache := repository.NewUserMsgQueueCache(redisClient)
@@ -394,6 +396,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		PromptAudit:   promptService,
 		PluginManager: pluginManager,
 		ParetoIndex:   paretoIndexService,
+		ModelFingerprint: modelFingerprintService,
 		Cleanup:       v,
 	}
 	return application, nil
@@ -407,7 +410,9 @@ type Application struct {
 	PluginManager *service.PluginManager
 	// ParetoIndex 负责 AA 指数快照的每周同步。
 	ParetoIndex *service.ParetoIndexService
-	Cleanup     func()
+	// ModelFingerprint 负责定时指纹检测任务。
+	ModelFingerprint *service.ModelFingerprintService
+	Cleanup          func()
 }
 
 func providePrivacyClientFactory() service.PrivacyClientFactory {

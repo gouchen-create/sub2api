@@ -174,6 +174,117 @@
           </ul>
         </div>
       </section>
+      <!-- 历史记录（所有人可见） -->
+      <section v-show="activeTab === 'history'" class="space-y-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('modelDoctor.history.desc') }}</p>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="historyLoading" @click="loadHistory">
+              {{ historyLoading ? '…' : t('modelDoctor.history.refresh') }}
+            </button>
+          </div>
+
+          <div class="mt-3 h-56">
+            <Line :data="historyChart" :options="historyChartOptions" />
+          </div>
+
+          <div v-if="history.length" class="mt-4 overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead class="text-[11px] text-gray-400 dark:text-dark-500">
+                <tr>
+                  <th class="py-1 text-left font-normal">{{ t('modelDoctor.history.colTime') }}</th>
+                  <th class="py-1 text-left font-normal">{{ t('modelDoctor.history.colModel') }}</th>
+                  <th class="py-1 text-left font-normal">{{ t('modelDoctor.history.colDecision') }}</th>
+                  <th class="py-1 text-left font-normal">{{ t('modelDoctor.history.colPrediction') }}</th>
+                  <th class="py-1 text-right font-normal">{{ t('modelDoctor.history.colProbability') }}</th>
+                  <th class="py-1 pl-4 text-left font-normal">{{ t('modelDoctor.history.colRunner') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in history" :key="item.id" class="border-t border-gray-100 dark:border-dark-800">
+                  <td class="py-1.5 whitespace-nowrap text-gray-500 dark:text-dark-400">{{ new Date(item.created_at).toLocaleString() }}</td>
+                  <td class="py-1.5 text-gray-900 dark:text-white">{{ item.model }}</td>
+                  <td class="py-1.5">{{ decisionText(item.decision) }}</td>
+                  <td class="py-1.5 text-gray-700 dark:text-dark-300">{{ item.prediction_name || item.prediction || '-' }}</td>
+                  <td class="py-1.5 pr-4 text-right tabular-nums">{{ item.probability === null ? '-' : (item.probability * 100).toFixed(1) + '%' }}</td>
+                  <td class="py-1.5 pl-4 text-gray-500 dark:text-dark-400">{{ item.username || '#' + item.user_id }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="mt-6 text-center text-xs text-gray-400 dark:text-dark-500">{{ t('modelDoctor.history.empty') }}</p>
+        </div>
+      </section>
+
+      <!-- 自动任务（仅管理员） -->
+      <section v-show="activeTab === 'tasks' && auth.isAdmin" class="space-y-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
+          <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('modelDoctor.tasks.desc') }}</p>
+
+          <div class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto] sm:items-end">
+            <div>
+              <label class="text-[11px] text-gray-500 dark:text-dark-400">{{ t('modelDoctor.tasks.name') }}</label>
+              <input v-model="taskForm.name" class="input mt-1 w-full" :placeholder="t('modelDoctor.tasks.namePlaceholder')" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-500 dark:text-dark-400">{{ t('modelDoctor.model') }}</label>
+              <select v-model="taskForm.model" class="input mt-1 w-full">
+                <option value="">{{ t('modelDoctor.modelPlaceholder') }}</option>
+                <option v-for="name in models" :key="name" :value="name">{{ name }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-500 dark:text-dark-400">{{ t('modelDoctor.tasks.interval') }}</label>
+              <input v-model.number="taskForm.interval_hours" type="number" min="1" max="720" class="input mt-1 w-full" />
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" @click="submitTask">{{ t('modelDoctor.tasks.create') }}</button>
+          </div>
+          <p v-if="taskMessage" class="mt-2 text-[11px] text-gray-500 dark:text-dark-400">{{ taskMessage }}</p>
+
+          <div v-if="tasks.length" class="mt-4 overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead class="text-[11px] text-gray-400 dark:text-dark-500">
+                <tr>
+                  <th class="py-1 text-left font-normal">{{ t('modelDoctor.tasks.colName') }}</th>
+                  <th class="py-1 text-left font-normal">{{ t('modelDoctor.tasks.colModel') }}</th>
+                  <th class="py-1 pr-6 text-right font-normal">{{ t('modelDoctor.tasks.colInterval') }}</th>
+                  <th class="py-1 text-left font-normal">{{ t('modelDoctor.tasks.colLastRun') }}</th>
+                  <th class="py-1 pl-6 text-left font-normal">{{ t('modelDoctor.tasks.colStatus') }}</th>
+                  <th class="py-1 text-right font-normal">{{ t('modelDoctor.tasks.colActions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="task in tasks" :key="task.id" class="border-t border-gray-100 dark:border-dark-800">
+                  <td class="py-1.5 text-gray-900 dark:text-white">{{ task.name }}</td>
+                  <td class="py-1.5">{{ task.model }}</td>
+                  <td class="py-1.5 pr-6 text-right tabular-nums">{{ task.interval_hours }}h</td>
+                  <td class="py-1.5 text-gray-500 dark:text-dark-400">
+                    {{ task.last_run_at ? new Date(task.last_run_at).toLocaleString() : '-' }}
+                  </td>
+                  <td class="py-1.5 pl-6">
+                    <span v-if="task.last_error" class="text-red-500">{{ task.last_error }}</span>
+                    <span v-else :class="task.enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'">
+                      {{ task.enabled ? t('modelDoctor.tasks.enabled') : t('modelDoctor.tasks.disabled') }}
+                    </span>
+                  </td>
+                  <td class="py-1.5 text-right whitespace-nowrap">
+                    <button type="button" class="text-primary-600 hover:underline dark:text-primary-400" :disabled="taskBusyId === task.id" @click="runTaskNow(task)">
+                      {{ t('modelDoctor.tasks.runNow') }}
+                    </button>
+                    <button type="button" class="ml-3 text-gray-500 hover:underline" :disabled="taskBusyId === task.id" @click="toggleTask(task)">
+                      {{ task.enabled ? t('modelDoctor.tasks.disable') : t('modelDoctor.tasks.enable') }}
+                    </button>
+                    <button type="button" class="ml-3 text-red-500 hover:underline" :disabled="taskBusyId === task.id" @click="removeTask(task)">
+                      {{ t('modelDoctor.tasks.remove') }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="mt-6 text-center text-xs text-gray-400 dark:text-dark-500">{{ t('modelDoctor.tasks.empty') }}</p>
+        </div>
+      </section>
     </div>
   </AppLayout>
 </template>
@@ -186,16 +297,38 @@ import { getModelPlaza } from '@/api/modelPlaza'
 import { list as listApiKeys } from '@/api/keys'
 import type { ApiKey } from '@/types'
 import {
+  createModelDoctorTask,
+  deleteModelDoctorTask,
+  getModelDoctorHistory,
   getModelDoctorInfo,
+  listModelDoctorTasks,
   runBasicCheck,
   runFingerprint,
+  runModelDoctorTask,
+  updateModelDoctorTask,
   type ModelDoctorBasicResult,
-  type ModelDoctorFingerprintResult
+  type ModelDoctorFingerprintResult,
+  type ModelDoctorRun,
+  type ModelDoctorTask
 } from '@/api/modelDoctor'
+import { useAuthStore } from '@/stores/auth'
+import { Line } from 'vue-chartjs'
+import { CategoryScale, Chart, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip } from 'chart.js'
+
+// vue-chartjs 的 <Line> 不会自动注册 scale/element，这里显式注册一次。
+Chart.register(CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip, Legend)
 
 const { t } = useI18n()
 
-const activeTab = ref<'fingerprint' | 'basic'>('fingerprint')
+const auth = useAuthStore()
+const activeTab = ref<'fingerprint' | 'basic' | 'history' | 'tasks'>('fingerprint')
+const history = ref<ModelDoctorRun[]>([])
+const historyLoading = ref(false)
+const tasks = ref<ModelDoctorTask[]>([])
+const tasksLoading = ref(false)
+const taskBusyId = ref<number | null>(null)
+const taskForm = ref({ name: '', model: '', interval_hours: 24, api_key_id: 0 })
+const taskMessage = ref('')
 const models = ref<string[]>([])
 const model = ref('')
 const apiKeys = ref<ApiKey[]>([])
@@ -209,10 +342,53 @@ const bankBuiltAt = ref('')
 const fingerprint = ref<ModelDoctorFingerprintResult | null>(null)
 const basic = ref<ModelDoctorBasicResult | null>(null)
 
-const tabs = computed(() => [
-  { value: 'fingerprint' as const, label: t('modelDoctor.tabs.fingerprint') },
-  { value: 'basic' as const, label: t('modelDoctor.tabs.basic') }
-])
+type DoctorTab = 'fingerprint' | 'basic' | 'history' | 'tasks'
+
+const tabs = computed<Array<{ value: DoctorTab; label: string }>>(() => {
+  const list: Array<{ value: DoctorTab; label: string }> = [
+    { value: 'fingerprint', label: t('modelDoctor.tabs.fingerprint') },
+    { value: 'basic', label: t('modelDoctor.tabs.basic') },
+    { value: 'history', label: t('modelDoctor.tabs.history') }
+  ]
+  if (auth.isAdmin) {
+    list.push({ value: 'tasks', label: t('modelDoctor.tabs.tasks') })
+  }
+  return list
+})
+
+// 趋势图：同一模型历次检测的置信度，按时间升序
+const historyChart = computed(() => {
+  const currentModel = model.value
+  const filtered = history.value.filter((item) => !currentModel || item.model === currentModel)
+  // 当前选中的模型还没有记录时，先画全部历史，避免出现一张空白图
+  const rows = (filtered.length > 0 ? filtered : history.value)
+    .slice()
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+  return {
+    labels: rows.map((item) => new Date(item.created_at).toLocaleString()),
+    datasets: [
+      {
+        label: t('modelDoctor.history.trendLabel'),
+        data: rows.map((item) => (item.probability === null ? null : Number((item.probability * 100).toFixed(1)))),
+        borderColor: '#0d9488',
+        backgroundColor: 'rgba(13,148,136,0.15)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 3
+      }
+    ]
+  }
+})
+
+const historyChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: false as const,
+  plugins: { legend: { display: false } },
+  scales: {
+    y: { min: 0, max: 100, ticks: { callback: (value: string | number) => value + '%' } }
+  }
+}
 
 const selectedKey = computed(() => apiKeys.value.find((item) => item.id === selectedKeyId.value) ?? null)
 const canRun = computed(
@@ -250,6 +426,14 @@ const basicRows = computed(() => {
     }
   })
 })
+
+function decisionText(decision: string): string {
+  if (decision === 'scored') return t('modelDoctor.fingerprint.decisionScored')
+  if (decision === 'partial') return t('modelDoctor.fingerprint.decisionPartial')
+  if (decision === 'not_model') return t('modelDoctor.fingerprint.decisionNotModel')
+  if (decision === 'unscorable') return t('modelDoctor.fingerprint.decisionUnscorable')
+  return decision || '-'
+}
 
 function statusLabel(status: string): string {
   if (status === 'pass') return t('modelDoctor.basic.statusPass')
@@ -312,7 +496,8 @@ async function startFingerprint() {
   fingerprinting.value = true
   errorMessage.value = ''
   try {
-    fingerprint.value = await runFingerprint(model.value, selectedKey.value?.key ?? '')
+    fingerprint.value = await runFingerprint(model.value, selectedKey.value?.key ?? '', selectedKey.value?.id)
+    await loadHistory()
   } catch (error) {
     errorMessage.value = String((error as Error)?.message || error)
   } finally {
@@ -332,8 +517,86 @@ async function startBasic() {
   }
 }
 
+async function loadHistory() {
+  historyLoading.value = true
+  try {
+    history.value = await getModelDoctorHistory({ model: model.value || undefined, limit: 100 })
+  } catch (error) {
+    errorMessage.value = String((error as Error)?.message || error)
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+async function loadTasks() {
+  if (!auth.isAdmin) return
+  tasksLoading.value = true
+  try {
+    tasks.value = await listModelDoctorTasks()
+  } catch (error) {
+    errorMessage.value = String((error as Error)?.message || error)
+  } finally {
+    tasksLoading.value = false
+  }
+}
+
+async function submitTask() {
+  taskMessage.value = ''
+  try {
+    await createModelDoctorTask({
+      name: taskForm.value.name || taskForm.value.model,
+      model: taskForm.value.model || model.value,
+      interval_hours: taskForm.value.interval_hours,
+      api_key_id: taskForm.value.api_key_id || selectedKey.value?.id || 0,
+      enabled: true
+    })
+    taskForm.value = { name: '', model: '', interval_hours: 24, api_key_id: 0 }
+    await loadTasks()
+    taskMessage.value = t('modelDoctor.tasks.created')
+  } catch (error) {
+    taskMessage.value = String((error as Error)?.message || error)
+  }
+}
+
+async function toggleTask(task: ModelDoctorTask) {
+  taskBusyId.value = task.id
+  try {
+    await updateModelDoctorTask(task.id, { enabled: !task.enabled })
+    await loadTasks()
+  } catch (error) {
+    errorMessage.value = String((error as Error)?.message || error)
+  } finally {
+    taskBusyId.value = null
+  }
+}
+
+async function runTaskNow(task: ModelDoctorTask) {
+  taskBusyId.value = task.id
+  try {
+    await runModelDoctorTask(task.id)
+    await Promise.all([loadTasks(), loadHistory()])
+    fingerprint.value = null
+  } catch (error) {
+    errorMessage.value = String((error as Error)?.message || error)
+  } finally {
+    taskBusyId.value = null
+  }
+}
+
+async function removeTask(task: ModelDoctorTask) {
+  taskBusyId.value = task.id
+  try {
+    await deleteModelDoctorTask(task.id)
+    await loadTasks()
+  } catch (error) {
+    errorMessage.value = String((error as Error)?.message || error)
+  } finally {
+    taskBusyId.value = null
+  }
+}
+
 onMounted(async () => {
-  await Promise.all([loadModels(), loadApiKeys()])
+  await Promise.all([loadModels(), loadApiKeys(), loadHistory(), loadTasks()])
   try {
     const info = await getModelDoctorInfo()
     bankBuiltAt.value = info.bank_built_at ? new Date(info.bank_built_at).toLocaleDateString() : ''

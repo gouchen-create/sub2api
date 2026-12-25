@@ -29,6 +29,7 @@ func RegisterUserRoutes(
 		doctor := authenticated.Group("/model-doctor")
 		{
 			doctor.GET("/info", h.ModelDoctor.Info)
+			doctor.GET("/history", h.ModelDoctor.History)
 			doctor.POST("/fingerprint", h.ModelDoctor.Fingerprint)
 			doctor.POST("/basic", h.ModelDoctor.Basic)
 		}

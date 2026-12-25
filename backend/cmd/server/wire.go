@@ -30,7 +30,9 @@ type Application struct {
 	PluginManager *service.PluginManager
 	// ParetoIndex 负责 AA 指数快照的每周同步。
 	ParetoIndex *service.ParetoIndexService
-	Cleanup     func()
+	// ModelFingerprint 负责定时指纹检测任务。
+	ModelFingerprint *service.ModelFingerprintService
+	Cleanup          func()
 }
 
 func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
