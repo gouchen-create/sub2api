@@ -31,7 +31,7 @@ import {
   type TooltipItem
 } from 'chart.js'
 import { Scatter } from 'vue-chartjs'
-import { computeFrontier, formatUsd, xOf } from '@/lib/pareto/frontier'
+import { computeFrontier, formatUsd, monotoneSlopes, xOf } from '@/lib/pareto/frontier'
 import type { ParetoMetric, ParetoPoint } from '@/lib/pareto/types'
 import { creatorColor } from '@/lib/pareto/colors'
 
@@ -325,17 +325,35 @@ const frontierPlugin: Plugin<'scatter'> = {
     const { ctx } = chart
     const drawPath = (points: ParetoPoint[], color: string) => {
       if (points.length < 2) return
+
+      // 横轴是对数轴，先在 (log10 价格, 智力分) 空间里做单调三次插值，再转成贝塞尔；
+      // 这样前沿是平滑上升的曲线，而不是横平竖直的阶梯。
+      const nodes = points.map((point) => ({
+        log: Math.log10(xOf(point, props.metric)),
+        y: point.index,
+        px: chart.scales.x.getPixelForValue(xOf(point, props.metric)),
+        py: chart.scales.y.getPixelForValue(point.index)
+      }))
+      const slopes = monotoneSlopes(nodes.map((node) => ({ x: node.log, y: node.y })))
+
       ctx.beginPath()
       ctx.strokeStyle = color
       ctx.lineWidth = 1.8
       ctx.setLineDash([5, 4])
-      points.forEach((point, index) => {
-        const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
-        const py = chart.scales.y.getPixelForValue(point.index)
-        if (index > 0) ctx.lineTo(px, chart.scales.y.getPixelForValue(points[index - 1]!.index))
-        else ctx.moveTo(px, py)
-        ctx.lineTo(px, py)
-      })
+      ctx.moveTo(nodes[0]!.px, nodes[0]!.py)
+
+      for (let i = 0; i < nodes.length - 1; i += 1) {
+        const a = nodes[i]!
+        const b = nodes[i + 1]!
+        const dx = b.px - a.px
+        const dlog = b.log - a.log
+        // 斜率单位是「每单位 log10(x)」，换算到「每像素」要乘 log 单位/像素
+        const perPixel = dx === 0 ? 0 : dlog / dx
+        const m0 = slopes[i]! * perPixel
+        const m1 = slopes[i + 1]! * perPixel
+        ctx.bezierCurveTo(a.px + dx / 3, a.py + (m0 * dx) / 3, b.px - dx / 3, b.py - (m1 * dx) / 3, b.px, b.py)
+      }
+
       ctx.stroke()
       ctx.setLineDash([])
     }
@@ -385,9 +403,14 @@ const labelPlugin: Plugin<'scatter'> = {
         if (rect.x1 < chart.chartArea.left - 4 || rect.x2 > chart.chartArea.right + 4) continue
         if (overlaps(rect)) continue
         placed.push(rect)
-        ctx.fillStyle = colors.value.text
+        // 先描一圈底色再填字：点密的时候标签互相压着也能看清
         ctx.textBaseline = 'middle'
         ctx.textAlign = candidate.align
+        ctx.lineWidth = 3
+        ctx.strokeStyle = isDark.value ? 'rgba(15,23,42,0.9)' : 'rgba(255,255,255,0.92)'
+        ctx.lineJoin = 'round'
+        ctx.strokeText(text, px + candidate.dx, py + candidate.dy)
+        ctx.fillStyle = colors.value.text
         ctx.fillText(text, px + candidate.dx, py + candidate.dy)
         break
       }
