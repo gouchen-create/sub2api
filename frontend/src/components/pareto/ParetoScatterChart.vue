@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
 
 const colors = computed(() => ({
   text: isDark.value ? '#cbd5e1' : '#4b5563',
-  grid: isDark.value ? 'rgba(148,163,184,0.22)' : 'rgba(107,114,128,0.22)',
+  grid: isDark.value ? 'rgba(148,163,184,0.14)' : 'rgba(107,114,128,0.13)',
   quadrantCheap: isDark.value ? 'rgba(20,184,166,0.12)' : 'rgba(151,214,178,0.30)',
   quadrantBad: isDark.value ? 'rgba(148,163,184,0.08)' : 'rgba(148,163,184,0.13)',
   familyLine: isDark.value ? 'rgba(226,232,240,0.18)' : 'rgba(17,24,39,0.14)',
@@ -259,8 +259,11 @@ const quadrantPlugin: Plugin<'scatter'> = {
 const familyLinePlugin: Plugin<'scatter'> = {
   id: 'paretoFamilyLines',
   beforeDatasetsDraw(chart) {
+    // 平时不画任何连线；悬停某个模型时，才把它本站/官方两条系列各自的等级连起来。
+    if (!hoveredModel.value) return
     const grouped = new Map<string, ParetoPoint[]>()
     for (const point of props.points) {
+      if (point.modelId !== hoveredModel.value) continue
       const key = point.modelId + (point.isSite ? '::site' : '::official')
       const list = grouped.get(key) ?? []
       list.push(point)
@@ -272,9 +275,8 @@ const familyLinePlugin: Plugin<'scatter'> = {
     for (const rows of grouped.values()) {
       if (rows.length < 2) continue
       const sorted = [...rows].sort((a, b) => xOf(a, props.metric) - xOf(b, props.metric))
-      const active = hoveredModel.value !== null && sorted[0]!.modelId === hoveredModel.value
-      ctx.strokeStyle = active ? colors.value.familyLineActive : colors.value.familyLine
-      ctx.lineWidth = active ? 1.4 : 0.9
+      ctx.strokeStyle = colors.value.familyLineActive
+      ctx.lineWidth = 1.6
       ctx.setLineDash([])
       ctx.beginPath()
       sorted.forEach((point, index) => {
@@ -348,13 +350,15 @@ const labelPlugin: Plugin<'scatter'> = {
     const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
       hitsDot(rect) || placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
 
-    // 每个点都要有标签（模型名 + 思考等级）：先按分数从高到低排，逐个找位置。
-    const rows = [...props.points].sort((a, b) => b.index - a.index)
+    // 平时不标任何点；悬停某个模型时，把它的官方/本站各等级全部标出来。
+    if (!hoveredModel.value) return
+    const rows = props.points
+      .filter((point) => point.modelId === hoveredModel.value)
+      .sort((a, b) => b.index - a.index)
     // 点越多字号越小，保证尽量多的标签能放下
     const fontSize = props.points.length > 120 ? 8.5 : props.points.length > 60 ? 9.5 : 10.5
 
     for (const point of rows) {
-      if (hoveredModel.value && point.modelId !== hoveredModel.value) continue
       const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
       const py = chart.scales.y.getPixelForValue(point.index)
       ctx.font = fontSize + 'px Inter, "PingFang SC", "Microsoft YaHei", sans-serif'

@@ -267,8 +267,8 @@ const response = ref<ModelPlazaResponse | null>(null)
 
 const metric = ref<ParetoMetric>('task')
 const viewMode = ref<'all' | 'official' | 'site'>('all')
-// 默认只画最高等级：每点都能标得清楚；想看全部等级再手动切
-const levelMode = ref<'top' | 'all'>('top')
+// 标签改成悬停才显示，全部等级也不会糊，所以默认直接给全量
+const levelMode = ref<'top' | 'all'>('all')
 const hiddenCreators = ref(new Set<string>())
 const selectedModels = ref(new Set<string>())
 const hoverModel = ref<string | null>(null)
