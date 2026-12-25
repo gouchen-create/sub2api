@@ -124,16 +124,19 @@ CLAUDE.md
 scripts
 !backend/scripts/
 !backend/scripts/resolve-version.sh
+# .agents 技能里的脚本必须入库（上面的 scripts 规则会把同名目录整体忽略）
+!.agents/skills/*/scripts/
+!.agents/skills/*/scripts/**
 .code-review-state
 #openspec/
 code-reviews/
-AGENTS.md
 backend/cmd/server/server
 deploy/docker-compose.override.yml
 .gocache/
 vite.config.js
 docs/*
 !docs/PAYMENT.md
+!docs/VERSIONING.md
 !docs/PAYMENT_CN.md
 !docs/ADMIN_PAYMENT_INTEGRATION_API.md
 !docs/api-gpt-image-2.md
@@ -194,7 +197,7 @@ backend/.tmp-sub2api-*
 /temp/
 
 # harness 三件套（本地控制台，不提交）
-# 注：AGENTS.md 已被上面第 130 行忽略，这里不重复
+# 注：AGENTS.md 现在是入库文件（仓库根，协作规则），不再忽略
 /feature_list.json
 /init.ps1
 /init.sh

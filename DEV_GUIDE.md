@@ -34,41 +34,46 @@
 ### 开发工具
 
 ```bash
-# golangci-lint（CI 用 v2.13，本地建议装同一版以免版本差异带来的噪音）
-go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13
+# golangci-lint（v2 系列，与仓库配置对齐）
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
-# pnpm (前端包管理)
-npm install -g pnpm
+# pnpm：必须是 9.x（10/11 会改写 pnpm-lock.yaml 并丢安全覆盖）
+npm install -g pnpm@9
 ```
 
-## 三、CI/CD 流水线
+## 三、检查与发布（全部本地，无 CI）
 
-### GitHub Actions Workflows
+GitHub Actions 的工作流已全部移除（远端 Actions 页面为空）。原来 CI 做的事收敛成两个本地技能：
 
-| Workflow | 触发条件 | 检查内容 |
-|----------|----------|----------|
-| **backend-ci.yml** | push, pull_request | 单元测试 + 集成测试 + golangci-lint v2.13 |
-| **security-scan.yml** | push, pull_request, 每周一 | govulncheck + gosec + pnpm audit |
-| **release.yml** | tag `v*` | 构建发布（PR 不触发） |
-
-### CI 要求
-
-- Go 版本必须是 **1.27.5**：三个 workflow 都用 `go-version-file: backend/go.mod` 取版本，随后硬断言 `go version | grep -q 'go1.27.5'`。升级 Go 时要同时改 `backend/go.mod`、`backend-ci.yml`（两处）、`release.yml`、`security-scan.yml` 里的这句断言，**以及三个 Dockerfile 里的 Go 构建镜像**（`Dockerfile` / `deploy/Dockerfile` 的 `ARG GOLANG_IMAGE`、`backend/Dockerfile` 的 `FROM golang:`）。前者漏了 CI 会在版本校验步骤直接失败；**后者漏了 CI 不会报，而是等到有人用这些 Dockerfile 构建时才失败**（`go.mod requires go >= X (running Y; GOTOOLCHAIN=local)`）。
-- 前端使用 `pnpm install --frozen-lockfile`，必须提交 `pnpm-lock.yaml`
-
-### 本地测试命令
+| 技能 | 位置 | 干什么 |
+|---|---|---|
+| 本地检查 | `.agents/skills/sub2api-local-ci/` | 复刻原 backend-ci + security-scan：pnpm 9 护栏、deploy 脚本语法、Go build/vet/单元/集成、eslint/typecheck/关键 vitest、golangci-lint、govulncheck、pnpm audit（含例外清单校验） |
+| 生产发布 | `.agents/skills/sub2api-deploy/` | 三段式版本号 → 本地构建 linux 二进制 → scp → 服务器增量造镜像 → 切 compose → 校验 → 回滚点 |
 
 ```bash
-# 后端单元测试
+# 提交前
+node .agents/skills/sub2api-local-ci/scripts/check.mjs
+
+# 发版前（更完整：加 golangci-lint / govulncheck / pnpm audit / 集成测试）
+node .agents/skills/sub2api-local-ci/scripts/check.mjs --full
+
+# 发版（patch / minor / major 三选一）
+node .agents/skills/sub2api-deploy/scripts/deploy.mjs --bump patch
+```
+
+约定：
+
+- **pnpm 必须是 9.x**：10/11 会改写 `pnpm-lock.yaml` 并忽略 `package.json` 的 `pnpm.overrides` 安全覆盖。用 `SUB2API_PNPM_HOME` 指到 pnpm 9 的 `node_modules\.bin`。
+- Go 版本以 `backend/go.mod` 为准（当前 1.27.5）。升级时要同步三个 Dockerfile 里的 Go 构建镜像（`Dockerfile` / `deploy/Dockerfile` 的 `ARG GOLANG_IMAGE`、`backend/Dockerfile` 的 `FROM golang:`），否则等到有人用这些 Dockerfile 构建时才失败（`go.mod requires go >= X (running Y; GOTOOLCHAIN=local)`）。
+- 版本号规则见 `docs/VERSIONING.md`：只有三段数字，唯一真源是 `backend/cmd/server/VERSION`。
+- 前端依赖仍需 `pnpm-lock.yaml` 与 `package.json` 同步提交（`--frozen-lockfile` 语义）。
+
+### 手工命令（不想走技能时）
+
+```bash
 cd backend && go test -tags=unit ./...
-
-# 后端集成测试
 cd backend && go test -tags=integration ./...
-
-# 代码质量检查
 cd backend && golangci-lint run ./...
-
-# 前端依赖安装（必须用 pnpm）
 cd frontend && pnpm install
 ```
 
