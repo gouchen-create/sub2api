@@ -39,6 +39,21 @@ interface CheapestSite {
 }
 
 /**
+ * 本行生效倍率：与记账链路同源（模型级 > 用户专属 > 分组统一）。
+ *
+ * 注意 pricing 里给的是**渠道单价**，不是实付价；实付 = 渠道单价 × 倍率，
+ * 这是模型广场定价表 paidPerMillion() 的口径，帕累托曲线必须一致，
+ * 否则会把「5 折的分组」画成原价，整条本站曲线右移。
+ */
+function effectiveRate(group: ModelPlazaResponse['groups'][number], model: PlazaModel): number {
+  const candidates = [model.rate_multiplier, group.user_rate_multiplier, group.rate_multiplier]
+  for (const value of candidates) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value
+  }
+  return 1
+}
+
+/**
  * 把 /model-plaza 的响应 + 智力指数快照拼成图表要的点。
  *
  * - 官方价那套点来自 official_pricing（LiteLLM 目录价）
@@ -59,8 +74,9 @@ export function buildParetoPoints(
     for (const model of group.models ?? []) {
       seenModels.add(model.name)
 
-      const site = tokenPricePerMillion(model.pricing as PriceLike | null)
-      if (site !== null) {
+      const base = tokenPricePerMillion(model.pricing as PriceLike | null)
+      if (base !== null) {
+        const site = base * effectiveRate(group, model)
         const current = sitePrice.get(model.name)
         if (!current || site < current.price) {
           sitePrice.set(model.name, { price: site, groupName: group.name })

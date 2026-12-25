@@ -76,7 +76,8 @@ describe('buildParetoPoints', () => {
     expect(official).toBeTruthy()
     expect(site).toBeTruthy()
     expect(official!.price).toBeCloseTo(30, 6)
-    expect(site!.price).toBeCloseTo(12, 6)
+    // 渠道单价 (4e-6 + 8e-6) × 1e6 = 12，再乘本行倍率 0.5 = 6
+    expect(site!.price).toBeCloseTo(6, 6)
     expect(official!.index).toBe(68)
     expect(out.missingIndex).toEqual([])
   })
@@ -93,8 +94,29 @@ describe('buildParetoPoints', () => {
     ]) as ModelPlazaResponse
     const out = buildParetoPoints(withTwoGroups, snapshot)
     const site = out.points.find((p) => p.id === 'gpt-6-sol::site')
-    expect(site!.price).toBeCloseTo(6, 6)
+    // 月卡组：(2e-6 + 4e-6) × 1e6 = 6，再乘 0.5 = 3
+    expect(site!.price).toBeCloseTo(3, 6)
     expect(site!.groupName).toBe('月卡')
+  })
+
+  it('模型没有 rate_multiplier 时回落到分组倍率', () => {
+    const withoutModelRate = response([
+      {
+        ...(base.groups[0] as ModelPlazaResponse['groups'][number]),
+        rate_multiplier: 0.25,
+        models: [
+          {
+            name: 'gpt-6-sol',
+            platform: 'openai',
+            pricing: { input_price: 4e-6, output_price: 8e-6 },
+            official_pricing: { input_price: 10e-6, output_price: 20e-6 }
+          }
+        ]
+      }
+    ]) as unknown as ModelPlazaResponse
+    const out = buildParetoPoints(withoutModelRate, snapshot)
+    const site = out.points.find((p) => p.id === 'gpt-6-sol::site')
+    expect(site!.price).toBeCloseTo(3, 6)
   })
 
   it('没有指数的模型进 missingIndex，不上图', () => {
