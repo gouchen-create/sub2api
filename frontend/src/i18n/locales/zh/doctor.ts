@@ -4,7 +4,10 @@ export default {
     subtitle: '用自己的 API Key 检查接口背后的模型与协议行为，费用按正常用量从余额扣除',
     apiKey: 'API Key',
     apiKeyPlaceholder: '粘贴你自己的 sk- 密钥',
-    apiKeyHint: '密钥只保存在当前页面内存里，刷新即失效；请求走本平台网关，正常计费。',
+    apiKeyHint: '直接选一个你自己的密钥即可；请求走本平台网关，按正常用量从余额扣除。',
+    noKey: '还没有可用的 API Key，先创建一个再来体检。',
+    createKey: '去创建密钥',
+    manageKey: '管理密钥 →',
     model: '检测模型',
     modelPlaceholder: '选择要检测的模型',
     tabs: {
@@ -34,13 +37,34 @@ export default {
       colLatency: '耗时',
       colTokens: 'Tokens',
       sampleError: '该题失败',
-      empty: '还没有检测结果'
+      empty: '还没有检测结果',
+      step1Title: '发题',
+      step1Desc: '让模型凭第一直觉列出 200~330 个 1~355 的整数，共 3 道。',
+      step2Title: '比对',
+      step2Desc: '把这 3 份数字序列与参考库（89 个模型）的分布做比对排序。',
+      step3Title: '出结论',
+      step3Desc: '给出最可能的模型、家族、置信度与 Top5 候选，供你判断是否被换模型。'
     },
     basic: {
       desc: '对我们自己的接口做 9 项体检：协议、响应结构、模型回显、响应头、流式、输出控制、上下文记忆、系统指令、工具调用。',
       run: '开始体检',
       running: '体检中（约 20-60 秒）…',
       summary: '通过 {passed} · 警告 {warning} · 失败 {failed}',
+      items: {
+        protocol: '协议识别',
+        structure: '响应结构',
+        echo: '模型回显',
+        headers: '协议头特征',
+        stream: '流式响应',
+        output_control: '输出控制',
+        memory: '上下文记忆',
+        system: '系统指令',
+        tool: '工具调用'
+      },
+      notRun: '未测',
+      statusPass: '通过',
+      statusWarn: '警告',
+      statusFail: '失败',
       empty: '还没有体检结果'
     },
     error: '执行失败：{message}'

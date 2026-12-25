@@ -20,18 +20,27 @@
         </div>
         <div>
           <label class="text-xs font-medium text-gray-700 dark:text-dark-200">{{ t('modelDoctor.apiKey') }}</label>
-          <input
-            v-model="apiKey"
-            type="password"
-            autocomplete="off"
-            class="input mt-1 w-full"
-            :placeholder="t('modelDoctor.apiKeyPlaceholder')"
-          />
+          <div v-if="apiKeys.length" class="mt-1 flex items-center gap-2">
+            <select v-model="selectedKeyId" class="input w-full">
+              <option v-for="item in apiKeys" :key="item.id" :value="item.id">
+                {{ item.name }} · {{ maskKey(item.key) }}
+              </option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="loadApiKeys" :disabled="loadingKeys">
+              {{ loadingKeys ? '…' : '↻' }}
+            </button>
+          </div>
+          <div v-else class="mt-1 flex items-center gap-2">
+            <p class="flex-1 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-[11px] text-gray-500 dark:border-dark-600 dark:text-dark-400">
+              {{ t('modelDoctor.noKey') }}
+            </p>
+            <RouterLink to="/keys" class="btn btn-primary btn-sm shrink-0">{{ t('modelDoctor.createKey') }}</RouterLink>
+          </div>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" class="btn btn-secondary btn-sm" @click="loadModels" :disabled="loadingModels">
-            {{ loadingModels ? '…' : '↻' }}
-          </button>
+        <div class="flex items-center gap-2 pb-0.5">
+          <RouterLink v-if="apiKeys.length" to="/keys" class="text-[11px] text-primary-600 hover:underline dark:text-primary-400">
+            {{ t('modelDoctor.manageKey') }}
+          </RouterLink>
         </div>
       </div>
       <p class="-mt-3 text-[11px] text-gray-500 dark:text-dark-400">{{ t('modelDoctor.apiKeyHint') }}</p>
@@ -124,7 +133,12 @@
               </table>
             </div>
           </div>
-          <p v-else class="mt-6 text-center text-xs text-gray-400 dark:text-dark-500">{{ t('modelDoctor.fingerprint.empty') }}</p>
+          <div v-else class="mt-5 grid gap-3 sm:grid-cols-3">
+            <div v-for="step in fingerprintSteps" :key="step.title" class="rounded-lg border border-gray-200 px-3 py-2.5 dark:border-dark-700">
+              <p class="text-xs font-medium text-gray-900 dark:text-white">{{ step.title }}</p>
+              <p class="mt-1 text-[11px] leading-relaxed text-gray-500 dark:text-dark-400">{{ step.desc }}</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -138,26 +152,26 @@
             </button>
           </div>
 
-          <div v-if="basic" class="mt-4 space-y-2">
-            <p class="text-xs text-gray-500 dark:text-dark-400">
-              {{ t('modelDoctor.basic.summary', { passed: basic.passed, warning: basic.warning, failed: basic.failed }) }}
-            </p>
-            <ul class="divide-y divide-gray-100 dark:divide-dark-800">
-              <li v-for="item in basic.items" :key="item.key" class="flex flex-wrap items-start gap-3 py-2 text-xs">
-                <span
-                  class="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
-                  :class="item.status === 'pass'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                    : item.status === 'warn'
-                      ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
-                      : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'"
-                >{{ item.status === 'pass' ? '✓' : item.status === 'warn' ? '!' : '×' }}</span>
-                <span class="w-32 shrink-0 font-medium text-gray-900 dark:text-white">{{ item.title }}</span>
-                <span class="min-w-0 flex-1 break-words text-gray-500 dark:text-dark-400">{{ item.detail }}</span>
-              </li>
-            </ul>
-          </div>
-          <p v-else class="mt-6 text-center text-xs text-gray-400 dark:text-dark-500">{{ t('modelDoctor.basic.empty') }}</p>
+          <p v-if="basic" class="mt-4 text-xs text-gray-500 dark:text-dark-400">
+            {{ t('modelDoctor.basic.summary', { passed: basic.passed, warning: basic.warning, failed: basic.failed }) }}
+          </p>
+          <ul class="mt-2 divide-y divide-gray-100 dark:divide-dark-800">
+            <li v-for="(check, index) in basicRows" :key="check.key" class="flex flex-wrap items-start gap-3 py-2.5 text-xs">
+              <span class="w-5 shrink-0 tabular-nums text-gray-400 dark:text-dark-500">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span class="w-28 shrink-0 font-medium text-gray-900 dark:text-white">{{ check.title }}</span>
+              <span class="min-w-0 flex-1 break-words text-gray-500 dark:text-dark-400">{{ check.detail }}</span>
+              <span
+                class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                :class="check.status === 'pass'
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : check.status === 'warn'
+                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                    : check.status === 'fail'
+                      ? 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                      : 'bg-gray-100 text-gray-500 dark:bg-dark-800 dark:text-dark-400'"
+              >{{ statusLabel(check.status) }}</span>
+            </li>
+          </ul>
         </div>
       </section>
     </div>
@@ -169,6 +183,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { getModelPlaza } from '@/api/modelPlaza'
+import { list as listApiKeys } from '@/api/keys'
+import type { ApiKey } from '@/types'
 import {
   getModelDoctorInfo,
   runBasicCheck,
@@ -182,7 +198,9 @@ const { t } = useI18n()
 const activeTab = ref<'fingerprint' | 'basic'>('fingerprint')
 const models = ref<string[]>([])
 const model = ref('')
-const apiKey = ref('')
+const apiKeys = ref<ApiKey[]>([])
+const selectedKeyId = ref<number | null>(null)
+const loadingKeys = ref(false)
 const loadingModels = ref(false)
 const fingerprinting = ref(false)
 const checking = ref(false)
@@ -196,7 +214,67 @@ const tabs = computed(() => [
   { value: 'basic' as const, label: t('modelDoctor.tabs.basic') }
 ])
 
-const canRun = computed(() => Boolean(model.value) && apiKey.value.trim().length > 0 && !fingerprinting.value && !checking.value)
+const selectedKey = computed(() => apiKeys.value.find((item) => item.id === selectedKeyId.value) ?? null)
+const canRun = computed(
+  () => Boolean(model.value) && Boolean(selectedKey.value?.key) && !fingerprinting.value && !checking.value
+)
+
+// 九项检查的固定顺序：没跑之前也列出来，右侧显示「未测」
+const checkOrder = [
+  'protocol',
+  'structure',
+  'echo',
+  'headers',
+  'stream',
+  'output_control',
+  'memory',
+  'system',
+  'tool'
+] as const
+
+const fingerprintSteps = computed(() => [
+  { title: t('modelDoctor.fingerprint.step1Title'), desc: t('modelDoctor.fingerprint.step1Desc') },
+  { title: t('modelDoctor.fingerprint.step2Title'), desc: t('modelDoctor.fingerprint.step2Desc') },
+  { title: t('modelDoctor.fingerprint.step3Title'), desc: t('modelDoctor.fingerprint.step3Desc') }
+])
+
+const basicRows = computed(() => {
+  const byKey = new Map((basic.value?.items ?? []).map((item) => [item.key, item]))
+  return checkOrder.map((key) => {
+    const found = byKey.get(key)
+    return {
+      key,
+      title: t(`modelDoctor.basic.items.${key}`),
+      detail: found?.detail ?? '',
+      status: found?.status ?? 'idle'
+    }
+  })
+})
+
+function statusLabel(status: string): string {
+  if (status === 'pass') return t('modelDoctor.basic.statusPass')
+  if (status === 'warn') return t('modelDoctor.basic.statusWarn')
+  if (status === 'fail') return t('modelDoctor.basic.statusFail')
+  return t('modelDoctor.basic.notRun')
+}
+
+function maskKey(value: string): string {
+  if (!value) return ''
+  return value.length <= 10 ? '••••' : value.slice(0, 5) + '••••' + value.slice(-4)
+}
+
+async function loadApiKeys() {
+  loadingKeys.value = true
+  try {
+    const page = await listApiKeys(1, 100, { status: 'active' })
+    apiKeys.value = page.items ?? []
+    if (!selectedKeyId.value && apiKeys.value.length > 0) selectedKeyId.value = apiKeys.value[0]!.id
+  } catch (error) {
+    errorMessage.value = String((error as Error)?.message || error)
+  } finally {
+    loadingKeys.value = false
+  }
+}
 
 const probabilityText = computed(() => {
   const value = fingerprint.value?.probability
@@ -234,7 +312,7 @@ async function startFingerprint() {
   fingerprinting.value = true
   errorMessage.value = ''
   try {
-    fingerprint.value = await runFingerprint(model.value, apiKey.value.trim())
+    fingerprint.value = await runFingerprint(model.value, selectedKey.value?.key ?? '')
   } catch (error) {
     errorMessage.value = String((error as Error)?.message || error)
   } finally {
@@ -246,7 +324,7 @@ async function startBasic() {
   checking.value = true
   errorMessage.value = ''
   try {
-    basic.value = await runBasicCheck(model.value, apiKey.value.trim())
+    basic.value = await runBasicCheck(model.value, selectedKey.value?.key ?? '')
   } catch (error) {
     errorMessage.value = String((error as Error)?.message || error)
   } finally {
@@ -255,7 +333,7 @@ async function startBasic() {
 }
 
 onMounted(async () => {
-  await loadModels()
+  await Promise.all([loadModels(), loadApiKeys()])
   try {
     const info = await getModelDoctorInfo()
     bankBuiltAt.value = info.bank_built_at ? new Date(info.bank_built_at).toLocaleDateString() : ''

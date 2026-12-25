@@ -4,7 +4,10 @@ export default {
     subtitle: 'Check the model behind an API and its protocol behaviour with your own API key; usage is billed normally',
     apiKey: 'API key',
     apiKeyPlaceholder: 'Paste your own sk- key',
-    apiKeyHint: 'The key stays in this page memory only and is lost on refresh; requests go through this platform and are billed normally.',
+    apiKeyHint: 'Just pick one of your own keys; requests go through this platform and are billed normally.',
+    noKey: 'No active API key yet. Create one first.',
+    createKey: 'Create API key',
+    manageKey: 'Manage keys →',
     model: 'Model',
     modelPlaceholder: 'Pick a model to check',
     tabs: {
@@ -34,13 +37,34 @@ export default {
       colLatency: 'Latency',
       colTokens: 'Tokens',
       sampleError: 'This prompt failed',
-      empty: 'No result yet'
+      empty: 'No result yet',
+      step1Title: 'Ask',
+      step1Desc: 'Three prompts asking for 200-330 integers between 1 and 355, from first instinct.',
+      step2Title: 'Compare',
+      step2Desc: 'Rank those three sequences against the reference bank of 89 models.',
+      step3Title: 'Conclude',
+      step3Desc: 'Get the most likely model, family, confidence and top 5 candidates.'
     },
     basic: {
       desc: 'Nine checks against our own gateway: protocol, response shape, model echo, headers, streaming, output control, context memory, system prompt, tool calls.',
       run: 'Run checks',
       running: 'Running (about 20-60 seconds)…',
       summary: '{passed} passed · {warning} warnings · {failed} failed',
+      items: {
+        protocol: 'Protocol',
+        structure: 'Response shape',
+        echo: 'Model echo',
+        headers: 'Headers',
+        stream: 'Streaming',
+        output_control: 'Output control',
+        memory: 'Context memory',
+        system: 'System prompt',
+        tool: 'Tool calls'
+      },
+      notRun: 'Not run',
+      statusPass: 'Pass',
+      statusWarn: 'Warn',
+      statusFail: 'Fail',
       empty: 'No result yet'
     },
     error: 'Failed: {message}'
