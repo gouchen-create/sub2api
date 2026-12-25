@@ -409,6 +409,20 @@ type IntelligenceCheckStatusSync struct {
 	AccountID      int64
 	PreviousStatus string
 	CurrentStatus  string
+	// BanReason 本次自动生成并写进账号的封禁理由（2026-12-22）。
+	//
+	// 只有「不通过 → 禁用」这条路会写；通过（恢复 active）时为空串，
+	// 并且会把上一次自动写下的那句理由清掉（不留旧账）。
+	BanReason string
+	// AutoRedoRunID / AutoRedoAccountID 禁用之后自动换渠道补跑的那条新记录（2026-12-23）。
+	//
+	// 为什么要有：禁用会把这家从调度器里摘掉，如果不再补一份，那个模型当天就彻底没有作品。
+	// AutoRedoRunID > 0 表示已经建好 queued 记录（真正执行由 handler 起后台 goroutine）。
+	AutoRedoRunID     int64
+	AutoRedoAccountID int64
+	// AutoRedoWarning 自动换渠道没成功时的原因（例如「全平台只有这一条渠道」）。
+	// 评审与禁用本身不受影响，只是没能补上稿子。
+	AutoRedoWarning string
 }
 
 // ReviewRun 记录管理员对一次跑测的人工评审结论，并按全局开关决定是否联动账号状态。
@@ -442,11 +456,37 @@ func (s *IntelligenceCheckService) ReviewRun(
 	}
 
 	sync, syncErr := s.syncAccountStatus(ctx, run)
+	// 禁用之后必须立刻换一条渠道补一份稿子（2026-12-23 主人：「禁用之后不是可以换别的渠道吗」）。
+	//
+	// 为什么得自动做：禁用只把账号从可用池摘掉，调度器看 active，这家从此不再跑测 ——
+	// 结果就是「这个模型今天没有任何作品」，看起来像坏了。换渠道本来就有现成的路（重做那一套），
+	// 只是以前只有管理员手工点才走。这里把它接到「不通过」后面：禁用 + 自动换渠道复检，
+	// 新稿带「复检版」标记，理由就用刚生成的那句封禁理由。
+	//
+	// 换不了（全平台只有这一条渠道 / 已有在途重做）不算评审失败：评审与禁用都已生效，
+	// 只把原因写进 sync，让管理员在提示里看到。
+	if sync != nil && syncErr == nil && sync.BanReason != "" {
+		if created, _, redoErr := s.StartRedoRun(ctx, run.ID, sync.BanReason); redoErr != nil {
+			sync.AutoRedoWarning = redoErr.Error()
+		} else if created != nil {
+			sync.AutoRedoRunID = created.ID
+			sync.AutoRedoAccountID = created.AccountID
+		}
+	}
 	return run, sync, syncErr
 }
 
-// syncAccountStatus 按评审结论联动账号状态：fail -> error，pass -> active。
-// 开关关闭、结论无法映射、账号已是目标状态时都不写库。
+// syncAccountStatus 按评审结论联动账号状态：
+//
+//	不通过 → **禁用**该上游渠道（disabled），并自动写下一句封禁理由；
+//	通过   → 恢复 active，并清掉上一次自动写的那句理由。
+//
+// 为什么是「禁用」而不是「异常」（2026-12-22 主人要求）：
+// error 只表示「出过错、还被调度器当成可用但降权」；主人要的是**把这条渠道从可用池里摘掉**，
+// 那就是 disabled —— 调度器不会再挑它，客户端也不会再被打到这家的坏模型上。
+//
+// 开关关闭、结论无法映射、账号已是目标状态时都不写库（但「禁用 + 已有理由」这种情况
+// 仍会补写理由：状态没变不代表理由不需要更新成这一次的）。
 func (s *IntelligenceCheckService) syncAccountStatus(
 	ctx context.Context, run *IntelligenceCheckRun,
 ) (*IntelligenceCheckStatusSync, error) {
@@ -467,7 +507,8 @@ func (s *IntelligenceCheckService) syncAccountStatus(
 	var target string
 	switch run.Verdict {
 	case IntelligenceCheckVerdictFail:
-		target = StatusError
+		target = StatusDisabled
+		out.BanReason = BuildIntelligenceCheckBanReason(run)
 	case IntelligenceCheckVerdictPass:
 		target = StatusActive
 	default:
@@ -480,8 +521,21 @@ func (s *IntelligenceCheckService) syncAccountStatus(
 	}
 	out.PreviousStatus = account.Status
 	out.CurrentStatus = target
-	if account.Status == target {
-		// 已经是目标状态，不产生无意义的写入。
+	statusChanged := account.Status != target
+	reasonChanged := false
+	if target == StatusDisabled && out.BanReason != "" && account.ErrorMessage != out.BanReason {
+		account.ErrorMessage = out.BanReason
+		reasonChanged = true
+	}
+	if target == StatusActive && account.ErrorMessage != "" &&
+		strings.HasPrefix(account.ErrorMessage, BanReasonTagModelDegraded) {
+		// 只清「我们自己写的那句封禁理由」，别人写的错误信息一概不动。
+		account.ErrorMessage = ""
+		reasonChanged = true
+	}
+	if !statusChanged && !reasonChanged {
+		// 已经是目标状态、理由也是这一次的：不产生无意义的写入。
+		out.Applied = false
 		return out, nil
 	}
 

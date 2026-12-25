@@ -41,8 +41,13 @@
         data-testid="model-platform-badge"
         >@{{ platform }}</span
       >
+      <!--
+        模型名（2026-12-22 主人：「每个模型名称的字的大小再大一点」）：
+        13px → 15px，行高同步抬到 20px。它本来就是「一眼定位」用的那行字，
+        和右边 13px 的倍率胶囊拉开一档，扫一列时先看到名字、再看到倍率。
+      -->
       <h3
-        class="min-w-0 flex-1 truncate font-mono text-[13px] font-bold tracking-tight text-gray-900 dark:text-dark-50"
+        class="min-w-0 flex-1 truncate font-mono text-[15px] font-bold leading-5 tracking-tight text-gray-900 dark:text-dark-50"
         :title="model"
       >
         {{ model }}
@@ -153,23 +158,23 @@
         <div class="grid grid-cols-2 gap-1">
           <div class="rounded-md border border-gray-100 bg-white px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">输入</div>
-            <div class="mt-0.5 font-mono text-[13px] font-bold leading-5 tabular-nums text-gray-900 dark:text-dark-50" data-testid="price-ours-input">{{ usd(ours.input) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-bold leading-5 tabular-nums text-gray-900 dark:text-dark-50" data-testid="price-ours-input">{{ usd(ours.input) }}</div>
           </div>
           <div class="rounded-md border border-gray-100 bg-white px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">缓存创建</div>
-            <div class="mt-0.5 font-mono text-[13px] font-semibold leading-4 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-cache-write">{{ usd(ours.cacheWrite) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-cache-write">{{ usd(ours.cacheWrite) }}</div>
           </div>
           <div class="rounded-md border border-gray-100 bg-white px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">缓存创建 12h</div>
-            <div class="mt-0.5 font-mono text-[13px] font-semibold leading-4 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-cache12h">{{ usd(ours.cacheWrite12h) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-cache12h">{{ usd(ours.cacheWrite12h) }}</div>
           </div>
           <div class="rounded-md border border-gray-100 bg-white px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">缓存输入</div>
-            <div class="mt-0.5 font-mono text-[13px] font-semibold leading-4 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-cache-read">{{ usd(ours.cacheRead) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-cache-read">{{ usd(ours.cacheRead) }}</div>
           </div>
           <div class="col-span-2 rounded-md border border-gray-100 bg-white px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">输出</div>
-            <div class="mt-0.5 font-mono text-[13px] font-semibold leading-4 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-output">{{ usd(ours.output) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-900 dark:text-dark-100" data-testid="price-ours-output">{{ usd(ours.output) }}</div>
           </div>
         </div>
       </div>
@@ -184,27 +189,27 @@
         class="min-w-0 rounded-xl border border-gray-200/80 bg-gray-50/70 p-1.5 dark:border-dark-700 dark:bg-dark-900/50"
         data-testid="price-official"
       >
-        <div class="whitespace-nowrap px-0.5 pb-1 text-[11px] leading-3 text-gray-400 dark:text-dark-500">官方售价</div>
+        <div class="whitespace-nowrap px-0.5 pb-1 text-[11px] font-semibold leading-3 text-gray-600 dark:text-dark-300">官方售价</div>
         <div class="grid grid-cols-2 gap-1">
           <div class="rounded-md border border-gray-100 bg-white/70 px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800/50">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">输入</div>
-            <div class="mt-0.5 font-mono text-[12px] font-medium leading-5 tabular-nums text-gray-400 dark:text-dark-500" data-testid="price-official-input">{{ usd(official.input) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-bold leading-5 tabular-nums text-gray-700 dark:text-dark-200" data-testid="price-official-input">{{ usd(official.input) }}</div>
           </div>
           <div class="rounded-md border border-gray-100 bg-white/70 px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800/50">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">缓存创建</div>
-            <div class="mt-0.5 font-mono text-[12px] font-medium leading-4 tabular-nums text-gray-400 dark:text-dark-500" data-testid="price-official-cache-write">{{ usd(official.cacheWrite) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-700 dark:text-dark-200" data-testid="price-official-cache-write">{{ usd(official.cacheWrite) }}</div>
           </div>
           <div class="rounded-md border border-gray-100 bg-white/70 px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800/50">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">缓存创建 12h</div>
-            <div class="mt-0.5 font-mono text-[12px] font-medium leading-4 tabular-nums text-gray-400 dark:text-dark-500" data-testid="price-official-cache12h">{{ usd(official.cacheWrite12h) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-700 dark:text-dark-200" data-testid="price-official-cache12h">{{ usd(official.cacheWrite12h) }}</div>
           </div>
           <div class="rounded-md border border-gray-100 bg-white/70 px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800/50">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">缓存输入</div>
-            <div class="mt-0.5 font-mono text-[12px] font-medium leading-4 tabular-nums text-gray-400 dark:text-dark-500" data-testid="price-official-cache-read">{{ usd(official.cacheRead) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-700 dark:text-dark-200" data-testid="price-official-cache-read">{{ usd(official.cacheRead) }}</div>
           </div>
           <div class="col-span-2 rounded-md border border-gray-100 bg-white/70 px-1.5 py-1 dark:border-dark-700 dark:bg-dark-800/50">
             <div class="whitespace-nowrap text-[11px] leading-3 text-gray-400 dark:text-dark-500">输出</div>
-            <div class="mt-0.5 font-mono text-[12px] font-medium leading-4 tabular-nums text-gray-400 dark:text-dark-500" data-testid="price-official-output">{{ usd(official.output) }}</div>
+            <div class="mt-0.5 font-mono text-[14px] font-semibold leading-5 tabular-nums text-gray-700 dark:text-dark-200" data-testid="price-official-output">{{ usd(official.output) }}</div>
           </div>
         </div>
       </div>

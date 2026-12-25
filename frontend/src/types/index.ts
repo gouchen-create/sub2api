@@ -1231,6 +1231,16 @@ export interface IntelligenceCheckRun {
   started_at: string
   finished_at: string | null
   created_at: string
+  /**
+   * 「换渠道重做」的溯源字段（2026-12-22）。
+   * parent_run_id 为 null = 首轮出稿；非 null = 这一份是从那次跑测重做出来的。
+   * redo_round > 0 时卡片会在作品右上角挂一个低调的「复检版」标记。
+   */
+  parent_run_id?: number | null
+  /** 重做时填的那份理由（同时是去 A6 提交拉黑要填的内容）；空串 = 不是重做稿。 */
+  redo_reason?: string
+  /** 第几轮重做：首轮 0，第一次重做 1，依次递增。 */
+  redo_round?: number
 }
 
 // 跑测记录列表查询参数。

@@ -49,7 +49,21 @@ image_storage:
   public_base_url: ""              # set to return public_base_url/key直链; empty → presigned URL
   presign_expiry_hours: 24         # presigned link TTL when public_base_url is empty
   max_download_bytes: 33554432     # cap when re-hosting an upstream image URL (32MB)
+  # transfer tuning — also editable in the admin UI (System settings → Data → Async image
+  # object storage); saved values take effect immediately, no restart
+  download_timeout_seconds: 120    # 30~300: fetch one upstream image + read its body
+  transfer_retry_count: 2          # 0~5: retries when the body read times out or breaks
+  max_transfer_concurrency: 3      # 1~10: how many images are fetched/offloaded at once
 ```
+
+The three transfer-tuning values clamp to their ranges on save (and again when the HTTP client is
+built), so a malformed value can never turn into a 3-second timeout or an unbounded fan-out. The
+concurrency limit is process-wide: extra images queue for a slot instead of hitting the upstream
+at once, and a queued transfer gives up as soon as its task's context expires.
+
+Retries apply only to failures that can plausibly succeed on the next attempt — read timeouts,
+broken connections, `408`/`429`/`5xx`. Permanent failures (blocked/private host, other `4xx`,
+oversized body, non-image content) are not retried.
 
 When a task completes, each generated image is uploaded to the bucket and the result is rewritten to a compact form: `data[].url` points at the stored object (a permanent `public_base_url/key` link, or a time-limited presigned URL) and `b64_json` is removed. Only this small JSON is stored in Redis. If an upload fails, the task is marked `failed` rather than persisting the raw base64.
 

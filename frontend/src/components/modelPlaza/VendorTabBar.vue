@@ -34,12 +34,15 @@
         拆成两行会把下面的模型卡片顶下去；压在一行里「DeepSeek」这种长名字会窄到看不清。
         所以给整排一个最小宽度，屏幕不够就左右划（外层工具栏本来就是 overflow-x-auto）。
       · 「其他」**另起一行**（见 rows 计算），不占这 7 格里的任何一格，免得把等宽挤坏。
+       但「其他」那一行**只有一个按钮**，2026-12-23 主人指出「这个按钮的占位太大了」——
+       原因是它跟着主行走 `repeat(1, minmax(0,1fr))`，1 列 = 整行宽，于是一个「其他」
+       被拉成一条横贯整页的空条。现在这一行改成「按内容宽、靠左排」（见 row.stretch）。
     -->
     <div
       v-for="row in rows"
       :key="row.id"
       class="grid w-full gap-1.5"
-      :style="{ gridTemplateColumns: `repeat(${row.tabs.length}, minmax(0, 1fr))` }"
+      :style="{ gridTemplateColumns: row.columnsTemplate }"
       :data-testid="row.testId"
       :data-cols="row.tabs.length"
     >
@@ -48,8 +51,8 @@
         :key="tab.key"
         type="button"
         role="tab"
-        class="vendor-tab tab inline-flex w-full min-w-0 items-center justify-center gap-1.5 border border-gray-200 bg-white !px-1.5 !py-1.5 text-xs dark:border-dark-700 dark:bg-dark-800"
-        :class="isActive(tab.key) ? 'tab-active vendor-tab-active' : ''"
+        class="vendor-tab tab inline-flex min-w-0 items-center justify-center gap-1.5 border border-gray-200 bg-white !px-1.5 !py-1.5 text-xs dark:border-dark-700 dark:bg-dark-800"
+        :class="[isActive(tab.key) ? 'tab-active vendor-tab-active' : '', row.stretch ? 'w-full' : 'w-auto min-w-[7rem]']"
         :style="vendorBrandVars(tab.key)"
         :aria-selected="isActive(tab.key)"
         :data-vendor="tab.key"
@@ -89,18 +92,39 @@ function isActive(vendor: PlazaTabKey): boolean {
 }
 
 /**
- * 一行铺满：7 个厂商 + 「生图」（有数据才出现）；「其他」另起一行。
+ * 一行铺满：真厂商（有数据才出现）；「其他」另起一行。
  *
- * 列数**不再写死 7**：2026-12-10 加了「生图」这一档，8 个按钮挤在 7 列里会被压扁。
- * 现在按这一行实际有几个按钮来等分（`repeat(N, minmax(0,1fr))`），
- * 有生图就 8 列、没有就还是 7 列 —— 每个按钮永远等宽、永远铺满整行。
+ * 列数**不再写死 7**：2026-12-10 加了「生图」这一档、2026-12-23 加了「MiniMax」这一档，
+ * 按这一行实际有几个按钮来等分（`repeat(N, minmax(0,1fr))`），每个按钮永远等宽、永远铺满整行。
+ *
+ * 「其他」那一行反过来：**按内容宽、靠左排**（2026-12-23 主人：「这个按钮的占位太大了」）。
+ * 它只有 1 个按钮，跟着主行 `1fr` 就会变成一条横贯整页的空条 —— 那既不像按钮，
+ * 又把下面的模型卡整体顶下去一截。所以这一行的列宽用 `max-content`，
+ * 按钮自己 `w-auto min-w-[7rem]`（文字长也不会被压扁，短也不会拉长）。
+ * `stretch` 这个字段就是「这一行要不要等分铺满」，模板只读它，不再自己判断行名。
  */
 const rows = computed(() => {
   const primary = props.tabs.filter((tab) => tab.key !== PLAZA_VENDOR_OTHER)
   const other = props.tabs.filter((tab) => tab.key === PLAZA_VENDOR_OTHER)
   return [
-    { id: 'primary', testId: 'pro-vendor-grid', tabs: primary },
-    ...(other.length ? [{ id: 'other', testId: 'pro-vendor-grid-other', tabs: other }] : []),
+    {
+      id: 'primary',
+      testId: 'pro-vendor-grid',
+      tabs: primary,
+      stretch: true,
+      columnsTemplate: `repeat(${primary.length}, minmax(0, 1fr))`,
+    },
+    ...(other.length
+      ? [
+          {
+            id: 'other',
+            testId: 'pro-vendor-grid-other',
+            tabs: other,
+            stretch: false,
+            columnsTemplate: `repeat(${other.length}, minmax(0, max-content))`,
+          },
+        ]
+      : []),
   ]
 })
 </script>

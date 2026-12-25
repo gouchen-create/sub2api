@@ -106,6 +106,10 @@ export interface ImageStorageConfig {
   public_base_url: string
   presign_expiry_hours: number
   max_download_bytes: number
+  // 转存调参：超时（秒）/ 重试次数 / 最大并发
+  download_timeout_seconds: number
+  transfer_retry_count: number
+  max_transfer_concurrency: number
   endpoint: string
   region: string
   access_key_id: string

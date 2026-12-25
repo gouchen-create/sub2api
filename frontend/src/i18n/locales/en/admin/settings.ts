@@ -69,7 +69,7 @@ export default {
           'Merged last, so it overrides max_tokens / reasoning effort / stream above. "model" is forced back by the platform. Invalid JSON is rejected on save. Empty = no merge.',
         statusSyncEnabled: 'Sync review verdict with account status',
         statusSyncEnabledHint:
-          'When on, a "failed" review marks the account as errored and a "passed" review restores it to normal. Off by default.',
+          'When on, a "failed" review disables that upstream channel (the scheduler stops picking it) and auto-writes a ban reason such as "the model is a bit degraded (run #931 · glm-5.3 · 359.2s)", stored on the account error message. A "passed" review restores the channel and clears that reason. Off by default.',
         streamEnabled: 'Run checks in streaming mode',
         streamEnabledHint:
           'On by default. In streaming mode every chunk resets the upstream gateway read timeout; turning it off returns the whole response at once, which is far more likely to hit an upstream gateway timeout (502/504) on long reasoning runs.',

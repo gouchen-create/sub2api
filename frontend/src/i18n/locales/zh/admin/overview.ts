@@ -114,6 +114,12 @@ export default {
         publicBaseUrl: '公开访问域名',
         publicBaseUrlPlaceholder: '留空则返回预签名临时链接',
         presignExpiryHours: '预签名链接有效期（小时）',
+        downloadTimeoutSeconds: '图片下载/转存超时（秒）',
+        downloadTimeoutHint: '30 ~ 300，控制从上游拉取单张图片并读完 body 的最长等待时间',
+        transferRetryCount: '转存失败重试次数',
+        transferRetryHint: '0 ~ 5，读取图片超时或中断时自动重试（每次间隔 1~2 秒）',
+        maxTransferConcurrency: '最大转存并发数',
+        maxTransferConcurrencyHint: '1 ~ 10，限制后台同时向上游拉取转存的图片数量，其余排队，防止瞬间把上游打满',
         saved: '异步生图对象存储配置已保存'
       },
       schedule: {

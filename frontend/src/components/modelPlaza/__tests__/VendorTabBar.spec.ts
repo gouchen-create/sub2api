@@ -23,7 +23,7 @@ import {
   type PlazaVendorTabItem,
 } from '../vendorTabs'
 
-/** 7 个真厂商；withOther=true 时再追加「其他」（它就是那个必须另起一行的一档）。 */
+/** 真厂商（PLAZA_VENDOR_ORDER 有几个就几个）；withOther=true 时再追加「其他」。 */
 function tabs(withOther: boolean): PlazaVendorTabItem[] {
   const list: PlazaVendorTabItem[] = PLAZA_VENDOR_ORDER.map((key) => ({
     key,
@@ -89,19 +89,36 @@ describe('VendorTabBar —— 在 Pro 页那个 flex 容器里要铺满整行', 
     expect(other.element.parentElement).toBe(root.element)
     // DOM 顺序 = 视觉上的上下顺序
     expect(primary.element.nextElementSibling).toBe(other.element)
-    // 两行都是 7 列网格 + w-full：列宽天然相等，按钮再 w-full 撑满自己那一列
+    // 两行都是 w-full：列宽天然相等，按钮再 w-full 撑满自己那一列
     // 2026-12-10：多了「生图」这一档，列数改成按实际按钮数等分（data-cols），不再写死 7 列。
-    expect(primary.attributes('data-cols')).toBe('7')
+    // 2026-12-23：又多了 MiniMax 这一档，所以这里的期望值一律跟着 PLAZA_VENDOR_ORDER 走。
+    expect(primary.attributes('data-cols')).toBe(String(PLAZA_VENDOR_ORDER.length))
     expect(primary.classes()).toContain('w-full')
     expect(other.classes()).toContain('w-full')
-    // 「其他」自己只占 1 格，不去挤坏那 7 等分
+    // 「其他」自己只占 1 格，不去挤坏主行的等分
     expect(other.findAll('[data-vendor]')).toHaveLength(1)
     expect(other.get('[data-vendor]').attributes('data-vendor')).toBe(PLAZA_VENDOR_OTHER)
   })
 
-  it('没有「其他」的时候只有一行，7 个按钮一个不多一个不少', () => {
+  it('「其他」那一行的按钮**按内容宽、靠左**，不再被拉成横贯整页的空条', () => {
+    const wrapper = mount(ProToolbarRepro, { props: { items: tabs(true) } })
+    const otherRow = wrapper.get('[data-testid="pro-vendor-grid-other"]')
+    const otherBtn = otherRow.get('[data-vendor]')
+    // 主行是等分铺满（1fr），「其他」行是 max-content —— 这一条就是主人 2026-12-23 说的
+    // 「这个按钮的占位太大了」的回归护栏：改回 1fr 这里立刻红。
+    expect(otherRow.attributes('style')).toContain('max-content')
+    expect(wrapper.get('[data-testid="pro-vendor-grid"]').attributes('style')).toContain('1fr')
+    // 按钮自己不再 w-full（w-full = 撑满那一整行），而是给个不压扁文字的最小宽度
+    expect(otherBtn.classes()).not.toContain('w-full')
+    expect(otherBtn.classes()).toContain('w-auto')
+    expect(otherBtn.classes()).toContain('min-w-[7rem]')
+  })
+
+  it('没有「其他」的时候只有一行，真厂商一个不多一个不少', () => {
     const wrapper = mount(ProToolbarRepro, { props: { items: tabs(false) } })
     expect(wrapper.find('[data-testid="pro-vendor-grid-other"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="pro-vendor-grid"]').findAll('[data-vendor]')).toHaveLength(7)
+    expect(
+      wrapper.get('[data-testid="pro-vendor-grid"]').findAll('[data-vendor]')
+    ).toHaveLength(PLAZA_VENDOR_ORDER.length)
   })
 })

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -54,6 +55,14 @@ type intelligenceCheckRunResponse struct {
 	// ReviewedAt 为 null 即「待评审」；ReviewedBy 是评审的管理员用户 ID。
 	ReviewedBy int64      `json:"reviewed_by"`
 	ReviewedAt *time.Time `json:"reviewed_at"`
+
+	// ParentRunID / RedoReason / RedoRound 描述「这一份稿子是不是换渠道重做出来的」。
+	// parent_run_id 为 null = 首轮出稿；redo_round > 0 时前端会在作品右上角挂一个
+	// 低调的「复检版」标记（2026-12-22 主人要求：让懂行的人看得出这份是换渠道生成的，
+	// 但不要写得太直白）。
+	ParentRunID *int64 `json:"parent_run_id"`
+	RedoReason  string `json:"redo_reason"`
+	RedoRound   int    `json:"redo_round"`
 }
 
 func newIntelligenceCheckRunResponse(run *service.IntelligenceCheckRun) intelligenceCheckRunResponse {
@@ -82,6 +91,9 @@ func newIntelligenceCheckRunResponse(run *service.IntelligenceCheckRun) intellig
 		CreatedAt:       run.CreatedAt,
 		ReviewedBy:      run.ReviewedBy,
 		ReviewedAt:      run.ReviewedAt,
+		ParentRunID:     run.ParentRunID,
+		RedoReason:      run.RedoReason,
+		RedoRound:       run.RedoRound,
 	}
 }
 
@@ -263,6 +275,13 @@ type intelligenceCheckStatusSyncResponse struct {
 	AccountID      int64  `json:"account_id"`
 	PreviousStatus string `json:"previous_status"`
 	AccountStatus  string `json:"account_status"`
+	// BanReason 本次自动生成、已写进账号的封禁理由（不通过 → 禁用 时才非空）。
+	BanReason string `json:"ban_reason"`
+	// AutoRedoRunID / AutoRedoAccountID 禁用之后自动换渠道补跑的那条记录（2026-12-23）。
+	// AutoRedoWarning 是没换成功的原因（此时 BanReason 仍然生效）。
+	AutoRedoRunID     int64  `json:"auto_redo_run_id"`
+	AutoRedoAccountID int64  `json:"auto_redo_account_id"`
+	AutoRedoWarning   string `json:"auto_redo_warning"`
 }
 
 type reviewIntelligenceCheckRunResponse struct {
@@ -311,12 +330,191 @@ func (h *IntelligenceCheckHandler) ReviewRun(c *gin.Context) {
 	out := reviewIntelligenceCheckRunResponse{Run: newIntelligenceCheckRunResponse(run)}
 	if sync != nil {
 		out.StatusSync = intelligenceCheckStatusSyncResponse{
-			Enabled:        sync.Enabled,
-			Applied:        sync.Applied,
-			AccountID:      sync.AccountID,
-			PreviousStatus: sync.PreviousStatus,
-			AccountStatus:  sync.CurrentStatus,
+			Enabled:           sync.Enabled,
+			Applied:           sync.Applied,
+			AccountID:         sync.AccountID,
+			PreviousStatus:    sync.PreviousStatus,
+			AccountStatus:     sync.CurrentStatus,
+			BanReason:         sync.BanReason,
+			AutoRedoRunID:     sync.AutoRedoRunID,
+			AutoRedoAccountID: sync.AutoRedoAccountID,
+			AutoRedoWarning:   sync.AutoRedoWarning,
 		}
 	}
+	// 自动换渠道补跑的那条记录由这里起后台 goroutine（和手动重做同一条路）。
+	// service 只负责建记录，执行必须放在 handler：请求返回后原 context 会被取消。
+	if sync != nil && sync.AutoRedoRunID > 0 {
+		h.runRedoInBackground(sync.AutoRedoRunID)
+	}
 	response.Success(c, out)
+}
+
+// runRedoInBackground 在后台执行一条「重做」记录（手动重做与自动换渠道共用）。
+//
+// 用独立 context：请求返回后原 context 会被取消，后台跑测必须与之解耦。
+func (h *IntelligenceCheckHandler) runRedoInBackground(runID int64) {
+	if runID <= 0 {
+		return
+	}
+	go func(id int64) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				log.Printf("intelligence check redo run %d panicked: %v", id, recovered)
+			}
+		}()
+		bg, cancel := context.WithTimeout(context.Background(), intelligenceCheckBackgroundTimeout)
+		defer cancel()
+		// ExecuteRun 会自己按「账号级覆盖 → 全局设置」补齐模型/强度，这里只要 run id 与账号。
+		run, err := h.intelligenceCheckSvc.GetRun(bg, id)
+		if err != nil || run == nil {
+			log.Printf("intelligence check redo run %d: load failed: %v", id, err)
+			return
+		}
+		request := service.IntelligenceCheckRequest{
+			AccountID:       run.AccountID,
+			ModelID:         run.ModelID,
+			ReasoningEffort: run.ReasoningEffort,
+			PromptVariant:   run.PromptVariant,
+			TriggerSource:   service.IntelligenceCheckTriggerManual,
+		}
+		if err := h.intelligenceCheckSvc.ExecuteRun(bg, id, request); err != nil {
+			log.Printf("intelligence check redo run %d failed to execute: %v", id, err)
+		}
+	}(runID)
+}
+
+// intelligenceCheckRedoPlanResponse 「重做」弹框要的全部信息。
+//
+// reasons 是 3~5 条理由草稿（主人原话「理由综合到目前为止的情况总结一下，三到五个即可」），
+// reason_text 是它们拼好的整段文本 —— 前端直接把这条塞进输入框，管理员改完再提交。
+type intelligenceCheckRedoPlanResponse struct {
+	RunID           int64    `json:"run_id"`
+	FromAccountID   int64    `json:"from_account_id"`
+	FromAccountName string   `json:"from_account_name"`
+	FromPlatform    string   `json:"from_platform"`
+	ToAccountID     int64    `json:"to_account_id"`
+	ToAccountName   string   `json:"to_account_name"`
+	ToPlatform      string   `json:"to_platform"`
+	// SourceModelID / TargetModelID：原稿的模型与换渠道后实际要发的模型。
+	// 这个平台上「一个模型只挂一条渠道」，所以换渠道通常连带换模型，弹框必须两个都显示。
+	SourceModelID   string   `json:"source_model_id"`
+	TargetModelID   string   `json:"target_model_id"`
+	ChannelSwitched bool     `json:"channel_switched"`
+	ReasoningEffort string   `json:"reasoning_effort"`
+	Reasons         []string `json:"reasons"`
+	// ReasonOptions 可选的拉黑原因（六句，顺序固定）；SuggestedReason 是按这次情况推荐的那句。
+	// 弹框按 options 摆按钮，默认选中 suggested —— 管理员自己挑，不是只能接受一份草稿。
+	ReasonOptions   []string `json:"reason_options"`
+	SuggestedReason string   `json:"suggested_reason"`
+	ReasonText      string   `json:"reason_text"`
+	NextRedoRound   int      `json:"next_redo_round"`
+}
+
+func newIntelligenceCheckRedoPlanResponse(plan *service.IntelligenceCheckRedoPlan) intelligenceCheckRedoPlanResponse {
+	if plan == nil {
+		return intelligenceCheckRedoPlanResponse{Reasons: []string{}, ReasonOptions: service.BanReasonOptions()}
+	}
+	reasons := plan.Reasons
+	if reasons == nil {
+		reasons = []string{}
+	}
+	options := plan.ReasonOptions
+	if options == nil {
+		options = service.BanReasonOptions()
+	}
+	return intelligenceCheckRedoPlanResponse{
+		RunID:           plan.RunID,
+		FromAccountID:   plan.FromAccountID,
+		FromAccountName: plan.FromAccountName,
+		FromPlatform:    plan.FromPlatform,
+		ToAccountID:     plan.ToAccountID,
+		ToAccountName:   plan.ToAccountName,
+		ToPlatform:      plan.ToPlatform,
+		SourceModelID:   plan.SourceModelID,
+		TargetModelID:   plan.TargetModelID,
+		ChannelSwitched: plan.ChannelSwitched,
+		ReasoningEffort: plan.ReasoningEffort,
+		Reasons:         reasons,
+		ReasonOptions:   options,
+		SuggestedReason: plan.SuggestedReason,
+		ReasonText:      plan.ReasonText,
+		NextRedoRound:   plan.NextRedoRound,
+	}
+}
+
+// RedoPlan GET /admin/intelligence-check/runs/:id/redo-plan
+//
+// 只读：算出「换到哪条渠道」以及那份 3~5 条的拉黑理由草稿。不发任何上游请求，
+// 也不写库 —— 管理员点开弹框看一眼又关掉，不该在库里留下任何痕迹。
+func (h *IntelligenceCheckHandler) RedoPlan(c *gin.Context) {
+	runID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || runID <= 0 {
+		response.BadRequest(c, "invalid run id")
+		return
+	}
+	plan, err := h.intelligenceCheckSvc.BuildRedoPlan(c.Request.Context(), runID)
+	if err != nil {
+		writeIntelligenceCheckRedoError(c, err)
+		return
+	}
+	response.Success(c, newIntelligenceCheckRedoPlanResponse(plan))
+}
+
+type redoIntelligenceCheckRunRequest struct {
+	// Reason 管理员在弹框里确认（或改过）的拉黑理由。
+	// 空串允许：不想写理由不该拦住重做，service 会退回自动草稿保证可追溯。
+	Reason string `json:"reason"`
+}
+
+// RedoRun POST /admin/intelligence-check/runs/:id/redo
+//
+// 换一条渠道重新生成同一道题。返回新建的 queued 记录，跑测在后台跑（与手动跑测同一套）。
+//
+// 注意：**这里不会向 A6 提交拉黑**。理由只落库 + 回给前端带走 ——
+// 拉黑是不可逆的外部动作，必须由人在 A6 那边确认，平台只负责把证据整理好。
+func (h *IntelligenceCheckHandler) RedoRun(c *gin.Context) {
+	runID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || runID <= 0 {
+		response.BadRequest(c, "invalid run id")
+		return
+	}
+	var req redoIntelligenceCheckRunRequest
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		response.BadRequest(c, err.Error())
+		return
+	}
+
+	created, plan, err := h.intelligenceCheckSvc.StartRedoRun(c.Request.Context(), runID, req.Reason)
+	if err != nil {
+		writeIntelligenceCheckRedoError(c, err)
+		return
+	}
+	if created == nil {
+		response.InternalError(c, "redo run was not created")
+		return
+	}
+
+	// 与 CreateRun / 自动换渠道同一个后台执行入口。
+	h.runRedoInBackground(created.ID)
+
+	response.Success(c, gin.H{
+		"run":  newIntelligenceCheckRunResponse(created),
+		"plan": newIntelligenceCheckRedoPlanResponse(plan),
+	})
+}
+
+// writeIntelligenceCheckRedoError 把「重做」这条路上的业务错误翻成合适的 HTTP 状态码。
+// 单独一个函数是为了两个入口（plan / redo）行为一致，不会一个返回 400、另一个 500。
+func writeIntelligenceCheckRedoError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		response.NotFound(c, "run not found")
+	case errors.Is(err, service.ErrIntelligenceCheckNoRedoChannel),
+		errors.Is(err, service.ErrIntelligenceCheckNotReviewable),
+		errors.Is(err, service.ErrIntelligenceCheckRedoReasonTooShort),
+		errors.Is(err, service.ErrIntelligenceCheckRedoInProgress):
+		response.ErrorFrom(c, err)
+	default:
+		response.InternalError(c, err.Error())
+	}
 }

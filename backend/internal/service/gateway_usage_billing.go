@@ -933,6 +933,13 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		billingType = BillingTypeSubscription
 	}
 
+	// 最低扣费（2026-12-22 主人：$0.000010/请求）。
+	// 放在这里而不是计价函数里：这是「要不要扣钱」的口径，不是「价格是多少」的口径 ——
+	// 模型广场的阶梯表要用计价函数做两点探针反推单价，被下限截住会把价格算偏。
+	// 之后的 buildRecordUsageLog（落 usage_logs.actual_cost）与 applyUsageBilling（真扣余额）
+	// 都读 cost.ActualCost，所以这一处兜底就让「记录」与「扣款」保持同一个数。
+	applyMinimumCharge(cost, multiplier)
+
 	// 创建使用日志
 	accountRateMultiplier := account.BillingRateMultiplier()
 	usageLog := s.buildRecordUsageLog(ctx, input, result, apiKey, user, account, subscription,

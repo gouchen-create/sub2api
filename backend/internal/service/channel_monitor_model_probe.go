@@ -309,6 +309,65 @@ func (s *ChannelMonitorService) ModelProbeStatuses(
 	return out, nil
 }
 
+// ModelProbeHealthFor 和 ModelProbeStatuses 算的是同一件事，
+// 区别只在于**渠道对象已经由调用方加载好了**，不用再按 id 一条条取。
+//
+// 为什么需要它（2026-12-22 主人：「渠道监控这里所有的主模型都显示未采集，把这个改一下」）：
+// 渠道列表页要在每一行下面直接画出「每个模型的检测结果 / 成功率 / 延迟」，
+// 而列表接口原来只下发渠道 + 主模型状态，panel 拿不到逐模型数据，只能退回
+// 「主模型 + extra_models_status」那条老路径 —— 老路径里根本没有主模型自己的行，
+// 于是主模型那行永远显示「未采集」、成功率那列永远空着。
+//
+// 列表页面前面已经为聚合状态读过一遍这些渠道（h.monitorService.List 的返回值），
+// 直接复用它们，等于只多一条批量聚合 SQL，不多 N 次主键查询。
+func (s *ChannelMonitorService) ModelProbeHealthFor(
+	ctx context.Context,
+	monitors []*ChannelMonitor,
+	window time.Duration,
+) (map[int64][]ModelProbeHealth, error) {
+	out := make(map[int64][]ModelProbeHealth, len(monitors))
+	if len(monitors) == 0 {
+		return out, nil
+	}
+	if window <= 0 {
+		window = MonitorModelHealthDefaultWindow
+	}
+	ids := make([]int64, 0, len(monitors))
+	for _, m := range monitors {
+		if m == nil || m.ID <= 0 {
+			continue
+		}
+		ids = append(ids, m.ID)
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	// 专属探针属于「配置」，不在历史表里：不先读它，配了专属探针的模型会被显示成「跟随渠道」。
+	probeByMonitor, err := s.repo.ListModelProbes(ctx, ids)
+	if err != nil {
+		slog.Warn("channel_monitor: load model probes for list health failed", "error", err)
+		probeByMonitor = nil
+	}
+	aggregates, err := s.repo.AggregateModelHealth(ctx, ids, window)
+	if err != nil {
+		return nil, fmt.Errorf("aggregate model health: %w", err)
+	}
+	for _, m := range monitors {
+		if m == nil || m.ID <= 0 {
+			continue
+		}
+		// 复制一份探针再挂上去：m 是列表里共用的对象，后续别处还会读它。
+		probes := probeByMonitor[m.ID]
+		if probes == nil {
+			probes = []ModelProbe{}
+		}
+		clone := *m
+		clone.ModelProbes = probes
+		out[m.ID] = buildModelProbeHealth(&clone, aggregates[m.ID])
+	}
+	return out, nil
+}
+
 // loadMonitorsByIDs 逐个取监控（数量是当前页的渠道数，几十条量级）。
 // 没取到的 id 直接跳过，不让一条已被删掉的渠道把整次查询打挂。
 func (s *ChannelMonitorService) loadMonitorsByIDs(ctx context.Context, monitorIDs []int64) ([]*ChannelMonitor, error) {

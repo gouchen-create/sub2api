@@ -1377,3 +1377,11 @@ image_storage:
   presign_expiry_hours: 24
   # 当上游返回的是图片 url 时，下载该图片再转存的字节上限（默认 32MB）
   max_download_bytes: 33554432
+  # ── 转存调参（后台「系统设置 → 数据 → 异步生图对象存储」面板可改，保存后立即生效）──
+  # 从上游拉取单张图片并读完 body 的最长等待时间（秒），范围 30~300
+  download_timeout_seconds: 120
+  # 读取图片超时或连接中断后的自动重试次数，范围 0~5（每次重试间隔 1~2 秒）
+  transfer_retry_count: 2
+  # 后台同时向上游拉取转存的图片数量上限，范围 1~10；其余排队，
+  # 防止一次批量提交（8~16 张）同时撞上游的并发限制
+  max_transfer_concurrency: 3

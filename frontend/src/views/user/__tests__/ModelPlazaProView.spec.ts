@@ -187,6 +187,16 @@ function activeVendor(wrapper: ReturnType<typeof mountView>): string | undefined
   return wrapper.get('[data-testid="pro-model-grid"]').attributes('data-active-vendor')
 }
 
+/**
+ * 默认夹具（`plazaResponse`）里真有数据的厂商，按主人定的顺序。
+ *
+ * 为什么不是整张 `PLAZA_VENDOR_ORDER`：这一排按钮**只画有数据的厂商**，
+ * 而默认夹具是「7 个厂商各一组 + 一组认不出的模型」，**没有 MiniMax 的模型**
+ * （2026-12-23 把 MiniMax 加成第 8 家之后，它不会出现在默认夹具的按钮里）。
+ * MiniMax 那一档单独由 `describe('…… MiniMax 单独一档')` 用带 minimax 模型的夹具覆盖。
+ */
+const FIXTURE_VENDORS = PLAZA_VENDOR_ORDER.filter((vendor) => vendor !== 'MiniMax')
+
 let wrapper: ReturnType<typeof mountView> | undefined
 
 beforeEach(() => {
@@ -662,7 +672,7 @@ describe('ModelPlazaProView —— 厂商按钮：7 个等宽铺满 + 品牌专�
     return (button.attributes('style') ?? '').replace(/\s+/g, '')
   }
 
-  it('7 个厂商按钮在同一个 7 列网格里等宽铺满整行', async () => {
+  it('7 个厂商按钮在同一个网格里等宽铺满整行', async () => {
     wrapper = mountView()
     await flushPromises()
 
@@ -670,12 +680,13 @@ describe('ModelPlazaProView —— 厂商按钮：7 个等宽铺满 + 品牌专�
     expect(grid.classes()).toContain('grid')
     // 网格的列宽天然相等 —— 「等宽」靠这条，而不是给每个按钮算 flex-basis
     // 2026-12-10：列数不再写死 7 —— 多了「生图」这一档，改成按实际按钮数等分（data-cols）。
+    // 2026-12-23：又多了 MiniMax 这一档，所以列数与按钮数都跟着夹具里的厂商走。
     expect(grid.classes()).toContain('grid')
-    expect(grid.attributes('data-cols')).toBe('7')
+    expect(grid.attributes('data-cols')).toBe(String(FIXTURE_VENDORS.length))
 
     const buttons = grid.findAll('[data-vendor]')
-    expect(buttons).toHaveLength(7)
-    expect(buttons.map((button) => button.attributes('data-vendor'))).toEqual([...PLAZA_VENDOR_ORDER])
+    expect(buttons).toHaveLength(FIXTURE_VENDORS.length)
+    expect(buttons.map((button) => button.attributes('data-vendor'))).toEqual([...FIXTURE_VENDORS])
     for (const button of buttons) {
       // w-full 撑满自己那一列；min-w-0 是长名字（DeepSeek）能截断、把整行撑破的护栏
       expect(button.classes()).toContain('w-full')
@@ -727,15 +738,80 @@ describe('ModelPlazaProView —— 厂商按钮：7 个等宽铺满 + 品牌专�
     expect(wrapper.get('[data-vendor="codex"]').classes()).not.toContain('vendor-tab-active')
   })
 
-  it('「其他」另起一行，不占那 7 格（不把等宽挤坏），顺序仍在最后', async () => {
+  it('「其他」另起一行，不占主行那几格（不把等宽挤坏），顺序仍在最后', async () => {
     wrapper = mountView()
     await flushPromises()
 
-    expect(vendorButtons(wrapper)).toEqual([...PLAZA_VENDOR_ORDER, 'other'])
+    expect(vendorButtons(wrapper)).toEqual([...FIXTURE_VENDORS, 'other'])
     expect(wrapper.find('[data-testid="pro-vendor-grid"] [data-vendor="other"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="pro-vendor-grid-other"] [data-vendor="other"]').exists()).toBe(
       true,
     )
+  })
+})
+
+/**
+ * MiniMax 单独一档（2026-12-23 主人：「改页面，这应该是 minmax，而不是其他」）。
+ *
+ * 以前 minimax-* 认不出前缀 → 全落进「其他」那一格，按钮写着「其他」、卡片徽章也是「@其他」。
+ * 现在它是一档真厂商：按钮写 MiniMax、徽章写 @MiniMax，顺序排在 Qwen 之后（只追加、不改前 7 个）。
+ */
+function responseWithMiniMax(): ModelPlazaResponse {
+  return {
+    description: '',
+    groups: [
+      ...plazaResponse().groups,
+      plazaGroup(45, 'Minmax ', ['minimax-m4', 'minimax-m3.1-flash'], 0.15),
+    ],
+  }
+}
+
+/** 只有 minimax 模型、没有任何认不出的模型：这时「其他」那一行整行都不该出现。 */
+function responseOnlyMiniMax(): ModelPlazaResponse {
+  return {
+    description: '',
+    groups: [plazaGroup(45, 'Minmax ', ['minimax-m4', 'minimax-m3.1-flash'], 0.15)],
+  }
+}
+
+describe('ModelPlazaProView —— MiniMax 是独立厂商档，不是「其他」', () => {
+  it('minimax-* 的模型归到 MiniMax 按钮，排在 Qwen 之后、其他之前', async () => {
+    getModelPlaza.mockResolvedValue(responseWithMiniMax())
+    wrapper = mountView()
+    await flushPromises()
+
+    const buttons = vendorButtons(wrapper)
+    expect(buttons).toContain('MiniMax')
+    // 顺序：前面 7 个一个字没动，MiniMax 追加在其后，「其他」仍排最末
+    expect(buttons.indexOf('MiniMax')).toBe(buttons.indexOf('Qwen') + 1)
+    expect(buttons[buttons.length - 1]).toBe('other')
+    // 它不再是「其他」那一行里的成员
+    expect(
+      wrapper.find('[data-testid="pro-vendor-grid-other"] [data-vendor="MiniMax"]').exists()
+    ).toBe(false)
+  })
+
+  it('点 MiniMax → 只铺 minimax 的卡，卡片徽章写 @MiniMax（以前是 @其他）', async () => {
+    getModelPlaza.mockResolvedValue(responseWithMiniMax())
+    wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.get('[data-vendor="MiniMax"]').trigger('click')
+    await flushPromises()
+
+    expect(activeVendor(wrapper)).toBe('MiniMax')
+    expect(cardModels(wrapper).sort()).toEqual(['minimax-m3.1-flash', 'minimax-m4'])
+    const badge = wrapper.get('[data-testid="model-platform-badge"]')
+    expect(badge.text()).toBe('@MiniMax')
+  })
+
+  it('只剩 minimax 模型时「其他」那一行整行消失（不再有「其他」这个空档按钮）', async () => {
+    getModelPlaza.mockResolvedValue(responseOnlyMiniMax())
+    wrapper = mountView()
+    await flushPromises()
+
+    expect(vendorButtons(wrapper)).toEqual(['MiniMax'])
+    expect(wrapper.find('[data-testid="pro-vendor-grid-other"]').exists()).toBe(false)
   })
 })
 
@@ -781,8 +857,8 @@ describe('ModelPlazaProView —— 生图单独一个页签', () => {
 
     const buttons = vendorButtons(wrapper)
     expect(buttons[0]).toBe('image')
-    // 7 个厂商还在，顺序没变，认不出的仍排最后
-    expect(buttons.slice(1)).toEqual([...PLAZA_VENDOR_ORDER, 'other'])
+    // 夹具里有数据的厂商还在，顺序没变，认不出的仍排最后
+    expect(buttons.slice(1)).toEqual([...FIXTURE_VENDORS, 'other'])
     // 一进页面看到的还是 codex 的文字模型卡，不是生图卡
     expect(activeVendor(wrapper)).toBe('codex')
     expect(cardModels(wrapper).every((name) => !name.startsWith('gpt-image-'))).toBe(true)

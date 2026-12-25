@@ -19,7 +19,8 @@ const intelligenceCheckRunColumns = `
 	id, account_id, COALESCE(batch_id::text, ''), trigger_source, model_id, upstream_model,
 	reasoning_effort, prompt_variant, status, verdict, has_html, html_bytes, latency_ms,
 	attempt, error_code, error_message, started_at, finished_at, created_at,
-	COALESCE(reviewed_by, 0), reviewed_at`
+	COALESCE(reviewed_by, 0), reviewed_at,
+	parent_run_id, redo_reason, redo_round`
 
 const (
 	intelligenceCheckListDefaultLimit = 50
@@ -50,13 +51,16 @@ func (r *intelligenceCheckRunRepository) Create(ctx context.Context, run *servic
 		INSERT INTO intelligence_check_runs (
 			account_id, batch_id, trigger_source, model_id, upstream_model, reasoning_effort,
 			prompt_variant, status, verdict, has_html, html_bytes, latency_ms, attempt,
-			error_code, error_message, started_at, finished_at, created_at
+			error_code, error_message, started_at, finished_at, created_at,
+			parent_run_id, redo_reason, redo_round
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW(),
+			$18, $19, $20)
 		RETURNING`+intelligenceCheckRunColumns,
 		run.AccountID, batchID, run.TriggerSource, run.ModelID, run.UpstreamModel, run.ReasoningEffort,
 		run.PromptVariant, run.Status, run.Verdict, run.HasHTML, run.HTMLBytes, run.LatencyMs, run.Attempt,
 		run.ErrorCode, run.ErrorMessage, startedAt, run.FinishedAt,
+		run.ParentRunID, run.RedoReason, run.RedoRound,
 	)
 	return scanIntelligenceCheckRun(row)
 }
@@ -319,6 +323,7 @@ func scanIntelligenceCheckRun(row scannable) (*service.IntelligenceCheckRun, err
 		&run.ReasoningEffort, &run.PromptVariant, &run.Status, &run.Verdict, &run.HasHTML, &run.HTMLBytes,
 		&run.LatencyMs, &run.Attempt, &run.ErrorCode, &run.ErrorMessage, &run.StartedAt, &run.FinishedAt,
 		&run.CreatedAt, &run.ReviewedBy, &run.ReviewedAt,
+		&run.ParentRunID, &run.RedoReason, &run.RedoRound,
 	); err != nil {
 		return nil, err
 	}

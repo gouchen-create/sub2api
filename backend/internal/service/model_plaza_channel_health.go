@@ -75,9 +75,13 @@ const (
 type PlazaChannelHealth struct {
 	// State 健康档位：healthy | warning | critical | unknown。
 	State string
-	// SuccessRate 窗口内成功率，0~100；无样本为 nil。
+	// SuccessRate 成功率，0~100；无样本为 nil。
+	//
+	// 口径（2026-12-22 主人定）：**有逐次探测序列时按最近 30 次真实探测算**
+	// （见 plazaChannelHealthRateFromProbes —— 与卡片下面那条色带同源，用户看到什么就按什么判）；
+	// 只有「这条渠道压根没采到逐次历史」时才退回 7 天窗口的统计值。
 	SuccessRate *float64
-	// SampleCount 窗口内样本数（探测次数）；无样本为 0。
+	// SampleCount 参与成功率计算的样本数（最近 30 次口径下就是实际条数，最多 30）；无样本为 0。
 	SampleCount int
 	// CheckedAt 最近一次探测时间；无样本为 nil。
 	CheckedAt *time.Time

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/stretchr/testify/require"
@@ -251,4 +252,87 @@ func TestImageStorageSettingsFallBackToConfigFile(t *testing.T) {
 	require.True(t, fetched.Enabled)
 	require.Equal(t, "yaml-bucket", fetched.Bucket)
 	require.Empty(t, fetched.SecretAccessKey)
+}
+
+// 2026-12-23 主人要求补在面板上的三个转存参数：超时 / 重试 / 并发。
+// 它们必须真的落到运行时 uploader 上，而不只是存进数据库；改完立即生效。
+func TestImageStorageSettingsTransferTuningReachesUploader(t *testing.T) {
+	svc, repo, _ := newImageStorageFixture(t, config.ImageStorageConfig{})
+	ctx := context.Background()
+	seedBackupS3(t, repo, BackupS3Config{
+		Endpoint: "https://acct.r2.cloudflarestorage.com", Region: "auto",
+		Bucket: "backup-bucket", AccessKeyID: "ak", SecretAccessKey: "sk", Prefix: "backups/",
+	})
+
+	_, err := svc.Update(ctx, ImageStorageSettings{
+		Enabled: true, ReuseBackupS3: true,
+		DownloadTimeoutSeconds: 45, TransferRetryCount: 4, MaxTransferConcurrency: 7,
+	})
+	require.NoError(t, err)
+
+	uploader, enabled := svc.resolve()
+	require.True(t, enabled)
+	require.Equal(t, 45*time.Second, uploader.httpClient.Timeout, "超时按面板值生效")
+	require.Equal(t, 4, uploader.retryCount, "重试次数按面板值生效")
+	require.Equal(t, 7, cap(uploader.sem.slots), "并发上限按面板值生效")
+
+	// 再存一次不同值：不重启，下一次 resolve 就换新参数。
+	_, err = svc.Update(ctx, ImageStorageSettings{
+		Enabled: true, ReuseBackupS3: true,
+		DownloadTimeoutSeconds: 200, TransferRetryCount: 0, MaxTransferConcurrency: 2,
+	})
+	require.NoError(t, err)
+
+	uploader, enabled = svc.resolve()
+	require.True(t, enabled)
+	require.Equal(t, 200*time.Second, uploader.httpClient.Timeout)
+	require.Zero(t, uploader.retryCount)
+	require.Equal(t, 2, cap(uploader.sem.slots))
+
+	// 越界值落库前夹到边界。
+	saved, err := svc.Update(ctx, ImageStorageSettings{
+		Enabled: true, ReuseBackupS3: true,
+		DownloadTimeoutSeconds: 1, TransferRetryCount: 99, MaxTransferConcurrency: 99,
+	})
+	require.NoError(t, err)
+	require.Equal(t, minImageDownloadTimeoutSeconds, saved.DownloadTimeoutSeconds)
+	require.Equal(t, maxImageTransferRetries, saved.TransferRetryCount)
+	require.Equal(t, maxImageTransferConcurrency, saved.MaxTransferConcurrency)
+}
+
+// 升级前存下的设置行里没有这三个字段：按 key 是否存在补默认值，
+// 而不是把"缺字段"当成"用户选了 0"。
+func TestImageStorageSettingsLegacyRowGetsTransferTuningDefaults(t *testing.T) {
+	svc, repo, _ := newImageStorageFixture(t, config.ImageStorageConfig{})
+	ctx := context.Background()
+	seedBackupS3(t, repo, BackupS3Config{
+		Endpoint: "https://acct.r2.cloudflarestorage.com", Region: "auto",
+		Bucket: "backup-bucket", AccessKeyID: "ak", SecretAccessKey: "sk", Prefix: "backups/",
+	})
+	require.NoError(t, repo.Set(ctx, settingKeyImageStorageConfig,
+		`{"enabled":true,"reuse_backup_s3":true,"prefix":"images/","presign_expiry_hours":24}`))
+
+	uploader, enabled := svc.resolve()
+	require.True(t, enabled)
+	require.Equal(t, 120*time.Second, uploader.httpClient.Timeout, "缺字段回落到 120s")
+	require.Equal(t, defaultImageTransferRetries, uploader.retryCount, "缺字段回落到 2 次")
+	require.Equal(t, defaultImageTransferConcurrency, cap(uploader.sem.slots), "缺字段回落到 3 并发")
+
+	fetched, err := svc.Get(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 120, fetched.DownloadTimeoutSeconds, "面板上显示的是真正生效的值")
+	require.Equal(t, 2, fetched.TransferRetryCount)
+	require.Equal(t, 3, fetched.MaxTransferConcurrency)
+
+	// 用户明确选择"不重试"时必须保持 0，不能被默认值盖掉。
+	_, err = svc.Update(ctx, ImageStorageSettings{
+		Enabled: true, ReuseBackupS3: true,
+		DownloadTimeoutSeconds: 60, TransferRetryCount: 0, MaxTransferConcurrency: 5,
+	})
+	require.NoError(t, err)
+	uploader, enabled = svc.resolve()
+	require.True(t, enabled)
+	require.Zero(t, uploader.retryCount)
+	require.Equal(t, 60*time.Second, uploader.httpClient.Timeout)
+	require.Equal(t, 5, cap(uploader.sem.slots))
 }

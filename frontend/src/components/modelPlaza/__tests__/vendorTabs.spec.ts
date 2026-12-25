@@ -76,7 +76,7 @@ function group(
 }
 
 describe('plazaVendorOf —— 按模型名前缀分厂商（不看 platform）', () => {
-  it('7 个厂商各按自己的前缀认领模型', () => {
+  it('每个厂商各按自己的前缀认领模型', () => {
     // codex 有两个前缀：gpt-* 与 codex-*
     expect(plazaVendorOf('gpt-5.1-codex')).toBe('codex')
     expect(plazaVendorOf('gpt-5-mini')).toBe('codex')
@@ -96,6 +96,13 @@ describe('plazaVendorOf —— 按模型名前缀分厂商（不看 platform）'
     expect(plazaVendorOf('qwen3-max')).toBe('Qwen')
     expect(plazaVendorOf('qwen-max')).toBe('Qwen')
     expect(plazaVendorOf('qwen2.5-72b-instruct')).toBe('Qwen')
+
+    // MiniMax（2026-12-23 主人：「这应该是 minmax，而不是其他」）：
+    // 线上真实模型名是这两个，以前全落进「其他」。
+    expect(plazaVendorOf('minimax-m4')).toBe('MiniMax')
+    expect(plazaVendorOf('minimax-m3.1-flash')).toBe('MiniMax')
+    // 前缀同样不带横线：以后出现 minimax2-xx 这种写法也不会掉回「其他」
+    expect(plazaVendorOf('MiniMax-M2')).toBe('MiniMax')
   })
 
   it('认不出来的模型落「其他」，既不硬塞给某个厂商、也不报错', () => {
@@ -121,7 +128,7 @@ describe('plazaVendorOf —— 按模型名前缀分厂商（不看 platform）'
 })
 
 describe('按钮顺序与文案', () => {
-  it('顺序是主人定的那 7 个，other 不在其中（由视图追加到末尾）', () => {
+  it('顺序是主人定的那 7 个 + 2026-12-23 追加的 MiniMax，other 不在其中（由视图追加到末尾）', () => {
     expect(PLAZA_VENDOR_ORDER).toEqual([
       'codex',
       'Claude',
@@ -130,10 +137,13 @@ describe('按钮顺序与文案', () => {
       'Gemini',
       'Grok',
       'Qwen',
+      'MiniMax',
     ])
     expect(PLAZA_VENDOR_ORDER).not.toContain(PLAZA_VENDOR_OTHER)
     expect(PLAZA_VENDOR_LABELS.codex).toBe('codex')
     expect(PLAZA_VENDOR_LABELS.GLM).toBe('GLM')
+    // MiniMax 的按钮文字就是品牌名（中英一致，不进 i18n）
+    expect(PLAZA_VENDOR_LABELS.MiniMax).toBe('MiniMax')
     // 「其他」要翻译，文案交给 i18n，这里留空串是刻意的。
     expect(PLAZA_VENDOR_LABELS.other).toBe('')
   })

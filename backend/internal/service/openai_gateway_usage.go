@@ -486,6 +486,12 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		billingType = BillingTypeSubscription
 	}
 
+	// 最低扣费（2026-12-22 主人：$0.000010/请求）。与 service.gateway 那条路同一个函数、
+	// 同一个口径：只抬实付、不动成本，免费倍率与零用量都不兜。
+	// 位置必须在所有「重算实付」的分支之后（响应模型采纳、Free Fast 按标准档重算），
+	// 否则会被后面的重算覆盖掉。
+	applyMinimumCharge(cost, multiplier)
+
 	// Create usage log
 	durationMs := int(result.Duration.Milliseconds())
 	accountRateMultiplier := account.BillingRateMultiplier()

@@ -108,12 +108,15 @@ describe('ModelPriceCard', () => {
     expect(ours.text()).toContain('$0.96')
     expect(official.text()).toContain('官方售价')
     expect(official.text()).toContain('$1.25')
-    // 本站价的标题必须是绿色强调，官方价的标题必须是灰的
+    // 本站价的标题必须是绿色强调，官方价的标题仍是灰的（只是加深到能读清）
     expect(ours.html()).toContain('text-emerald-600')
-    expect(official.html()).toContain('text-gray-400')
-    // 官方价的数字要比本站价小一档，不能抢视觉
-    expect(ours.get('[data-testid="price-ours-input"]').classes()).toContain('text-[13px]')
-    expect(official.get('[data-testid="price-official-input"]').classes()).toContain('text-[12px]')
+    expect(official.html()).toContain('text-gray-600')
+    // 2026-12-22 主人：「官方售价和本站售价的字体显示一样，主要是让那部分售价比现在看起来明显一点」
+    // —— 两个框的数字同字号同字重（14px），靠底色和文字色相区分主次，不再靠「小一档」。
+    expect(ours.get('[data-testid="price-ours-input"]').classes()).toContain('text-[14px]')
+    expect(official.get('[data-testid="price-official-input"]').classes()).toContain('text-[14px]')
+    expect(ours.get('[data-testid="price-ours-output"]').classes()).toContain('text-[14px]')
+    expect(official.get('[data-testid="price-official-output"]').classes()).toContain('text-[14px]')
   })
 
   it('第二排和第三排也把本站/官方并排放着', () => {

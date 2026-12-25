@@ -76,6 +76,15 @@ type IntelligenceCheckRun struct {
 	// 跑测执行过程只写 verdict=unknown，这两个字段仅由管理员评审动作填充。
 	ReviewedBy int64
 	ReviewedAt *time.Time
+	// ParentRunID 这一次是「从哪一次跑测重做来的」（2026-12-22 换渠道复检）。
+	// nil = 首轮出稿；非 nil = 管理员点了「重做」，沿这条链可以一路回溯到首稿。
+	ParentRunID *int64
+	// RedoReason 重做时填的那份理由原文（同时就是去 A6 提交拉黑时要填的内容）。
+	// 空串 = 不是重做出来的稿子。
+	RedoReason string
+	// RedoRound 第几轮重做：首轮出稿 0，第一次重做 1，依次递增。
+	// 前端用它决定要不要在作品右上角挂「复检版」那个低调标记。
+	RedoRound int
 }
 
 // IntelligenceCheckArtifact 是跑测产出的作品原文，与跑测记录一对一。

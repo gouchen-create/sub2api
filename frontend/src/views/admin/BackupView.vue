@@ -117,6 +117,21 @@
             <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.presignExpiryHours') }}</label>
             <input v-model.number="imageStorageForm.presign_expiry_hours" type="number" min="1" class="input w-full" />
           </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.downloadTimeoutSeconds') }}</label>
+            <input v-model.number="imageStorageForm.download_timeout_seconds" type="number" min="30" max="300" step="1" data-testid="image-storage-download-timeout" class="input w-full" />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.imageStorage.downloadTimeoutHint') }}</p>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.transferRetryCount') }}</label>
+            <input v-model.number="imageStorageForm.transfer_retry_count" type="number" min="0" max="5" step="1" data-testid="image-storage-retry-count" class="input w-full" />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.imageStorage.transferRetryHint') }}</p>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.maxTransferConcurrency') }}</label>
+            <input v-model.number="imageStorageForm.max_transfer_concurrency" type="number" min="1" max="10" step="1" data-testid="image-storage-max-concurrency" class="input w-full" />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.imageStorage.maxTransferConcurrencyHint') }}</p>
+          </div>
         </div>
 
         <div class="mt-4 flex flex-wrap gap-2">
@@ -469,6 +484,9 @@ const imageStorageForm = ref<ImageStorageConfig>({
   public_base_url: '',
   presign_expiry_hours: 24,
   max_download_bytes: 33554432,
+  download_timeout_seconds: 120,
+  transfer_retry_count: 2,
+  max_transfer_concurrency: 3,
   endpoint: '',
   region: 'auto',
   access_key_id: '',
@@ -695,6 +713,10 @@ async function loadImageStorageConfig() {
       ...config,
       prefix: config.prefix || 'images/',
       region: config.region || 'auto',
+      // 老版本存下来的配置没有这三个字段，缺省按面板默认值显示。
+      download_timeout_seconds: config.download_timeout_seconds ?? 120,
+      transfer_retry_count: config.transfer_retry_count ?? 2,
+      max_transfer_concurrency: config.max_transfer_concurrency ?? 3,
       secret_access_key: '',
     }
     imageStorageSecretConfigured.value = secret_configured

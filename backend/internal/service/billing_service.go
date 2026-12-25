@@ -2160,6 +2160,52 @@ func (s *BillingService) computeTokenBreakdown(
 	return bd
 }
 
+// MinChargePerRequest 每一次真实产生用量的请求，用户实付的最低金额（美元）。
+//
+// 2026-12-22 主人定：「辰数设置最低扣费 $0.000010」。
+//
+// 为什么要有这一条：上游（A6）对每个请求都有一条最低消耗（实测 $0.00001 量级），
+// 而我们的计价是「单价 × token」。短请求（<100 token 那种，例如渠道监控探针、
+// 一次问一句话）按 token 算出来常常只有 $0.0000009，比上游实扣还低一个数量级 ——
+// 这类请求**每一条都在亏钱**（2026-12-22 的亏损核查：<100 token 的 2,213 条请求
+// 整段亏 100%）。下限就是把这类请求拉回成本线。
+//
+// 口径（改之前先看）：
+//   - 只兜「本来就要收钱」的请求：TotalCost > 0（真的产生了用量）且 rateMultiplier > 0
+//     （0 倍率 = 免费分组 / 白名单，兜下限会把「免费」变成「收费」，那是改业务不是修计价）；
+//   - 只改 ActualCost（实付），**不动 TotalCost（成本）**：成本是上游账单口径，
+//     拿来对账和算毛利的，不能被我们的销售规则改写；
+//   - 金额就是 0.000010 美元，写死在这里。要改就改这一行，别在各条计费路径里各抄一份。
+const MinChargePerRequest = 0.000010
+
+// applyMinimumCharge 把实付抬到 MinChargePerRequest 这个下限（不改成本）。
+//
+// 只做一件事：把 bd.ActualCost 抬上去。为什么不做成「把 TotalCost 也一起抬」：
+// 亏损告警（ops_feishu_profit_alert）是拿 actual_cost 当收入、上游成本当支出去算毛利的，
+// 成本一旦被抬，告警口径就失真了。
+//
+// ⚠️ 调用点只有「真正要扣钱」的两处（两个网关的 recordUsage），**不在** computeTokenBreakdown
+// 里做：模型广场的阶梯表是用「两点探针的差商」反推单价的（billing_context_schedule.go 的
+// probeComponentPrice），探针用的 token 数很小，一旦被下限截住，算出来的单价就会偏
+// （实测把 gpt-5.4 的首档输入价从 2.5e-6 拖到 2.4925e-6）。定价与扣费必须分开：
+// 定价按目录，扣费才兜底。
+func applyMinimumCharge(bd *CostBreakdown, rateMultiplier float64) {
+	if bd == nil {
+		return
+	}
+	// 没产生用量（TotalCost == 0）就不兜：错误请求、空响应、纯 ping 都不该被收钱。
+	if bd.TotalCost <= 0 {
+		return
+	}
+	// 0 / 负倍率 = 免费通道（全部分组默认组、内部白名单）。兜下限会把它变成收费。
+	if rateMultiplier <= 0 {
+		return
+	}
+	if bd.ActualCost < MinChargePerRequest {
+		bd.ActualCost = MinChargePerRequest
+	}
+}
+
 // computeCacheCreationCost handles OpenAI 30m/12h, Anthropic 5m/1h, or aggregate writes.
 // multiplier 用于长上下文等场景下的整体价格缩放（普通调用传 1.0 即可）。
 func (s *BillingService) computeCacheCreationCost(pricing *ModelPricing, tokens UsageTokens, price, multiplier float64) float64 {

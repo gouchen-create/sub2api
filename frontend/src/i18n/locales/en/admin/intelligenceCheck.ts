@@ -28,6 +28,9 @@ export default {
     timeline: {
       today: 'Today',
       emptyDay: 'No check run on this day',
+      // Per-day total (2026-12-22): how many runs the API actually returned for that day,
+      // and how many of them failed to execute (review rejections are not counted here).
+      daySummary: '{total} runs today · {ok} ok · {failed} failed',
       weekdaySun: 'Sun',
       weekdayMon: 'Mon',
       weekdayTue: 'Tue',
@@ -64,7 +67,43 @@ export default {
       // Failure reason (2026-12-12): the card used to show only a "Failed" badge,
       // so the actual upstream error was only visible in the database.
       errorPrefix: 'Failure reason: ',
-      errorMore: ' (truncated, hover for the full text)'
+      errorMore: ' (truncated, hover for the full text)',
+      // Low-key corner marker on redo (channel-switched) artwork (2026-12-22).
+      redoBadge: 'Recheck'
+    },
+    // "Redo" (redo on another channel) dialog (2026-12-22).
+    // The text in this dialog is what gets pasted into the A6 blacklist reason field;
+    // the platform never submits the blacklist itself.
+    redo: {
+      button: 'Redo',
+      hint: 'Regenerate the same prompt on another channel and draft a blacklist reason (3-5 points)',
+      unavailable: 'This run cannot be redone right now (still running, or not from today)',
+      title: 'Redo: regenerate on another channel',
+      from: 'From',
+      to: 'To',
+      model: '· model {model}',
+      modelChanged: '· model {from} → {to}',
+      // The admin picks the reason (2026-12-22).
+      pickReason: 'Blacklist reason (pick one or more; edit below if needed)',
+      reasonHint:
+        'The text below is the blacklist reason to submit on A6, auto-summarised into 3-5 points from what happened so far. Edit it freely. Submitting here does not blacklist anything on A6: it only stores the reason and regenerates the artwork on another channel.',
+      // A6's blacklist form requires at least 5 characters; shorter text is rejected.
+      reasonTooShort: 'The ban reason needs at least {min} characters: the A6 blacklist form rejects anything shorter.',
+      copy: 'Copy reason',
+      copied: 'Reason copied',
+      copyFailed: 'Copy failed: select the text and copy it manually',
+      cancel: 'Cancel',
+      submit: 'Redo on another channel',
+      submitting: 'Submitting…',
+      planFailed: 'Could not load the redo plan',
+      submitFailed: 'Failed to submit the redo',
+      submitted: 'Regenerating on channel "{channel}" — waiting for the artwork',
+      // Auto redo after disabling a channel (2026-12-23).
+      autoRedone: 'Automatically regenerated on channel #{account} (recheck copy) — waiting for the artwork.',
+      autoRedoFailed: 'Could not switch to another channel automatically: {error}',
+      // Line shown in the full-size preview: the card only carries three characters,
+      // so explain here why this piece is not the first take.
+      previewHint: ': this is not the first take — it was regenerated after a recheck. Reason recorded then:'
     },
     // Backend error_code → plain language. Unknown codes are shown as-is on purpose:
     // hiding them would throw away the only debugging clue.
@@ -79,6 +118,8 @@ export default {
     },
     reviewSubmitted: 'Review submitted: {verdict}',
     reviewSubmittedSynced: 'Review submitted: {verdict} (account status synced)',
+    // 2026-12-22: a rejected run disables the upstream channel and auto-writes the ban reason.
+    reviewBanned: 'Review submitted: {verdict} — channel #{account} disabled. Ban reason: {reason}',
     error: {
       load: 'Failed to load intelligence check data',
       trigger: 'Failed to queue the check',

@@ -102,6 +102,19 @@
             <!-- 右列：该天的结果。多张卡用 grid 横向排、自动换行，不把卡片压扁成一竖条；
                  底部留 pb-6 是给下一天的行距，竖线靠这层内边距自然接上。 -->
             <div class="min-w-0 flex-1 pb-6">
+              <!--
+                当天合计（2026-12-22 主人：「有很多的作品没有显示出来，我怀疑是失败的没显示」）。
+                为什么要有这一行：光看一排卡，谁也数不清「今天到底跑了几条、其中几条失败」，
+                看起来就像漏了。把「共 N 条 · 成功 X · 失败 Y」摊在卡片上方，
+                接口给了多少、页面上就显示多少，一眼能对账 —— 少一条都能立刻发现。
+              -->
+              <p
+                v-if="day.cards.length"
+                data-testid="intelligence-check-day-summary"
+                class="mb-2 text-xs text-gray-500 dark:text-gray-400"
+              >
+                {{ day.summaryLabel }}
+              </p>
               <div
                 v-if="day.cards.length"
                 class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
@@ -139,12 +152,26 @@
                        一天 8 条也能在一屏里看完。 -->
                   <button
                     type="button"
-                    class="block aspect-video w-full overflow-hidden border-y border-gray-100 bg-gray-50 dark:border-dark-700 dark:bg-dark-900"
+                    class="relative block aspect-video w-full overflow-hidden border-y border-gray-100 bg-gray-50 dark:border-dark-700 dark:bg-dark-900"
                     :class="card.hasArtifact && !card.inProgress ? 'cursor-zoom-in' : 'cursor-default'"
                     :disabled="!card.hasArtifact || card.inProgress"
                     :aria-label="card.displayName"
                     @click="openPreview(card)"
                   >
+                    <!--
+                      复检版标记（2026-12-22 主人：「重新生成的作品会在作品的右上角显示几个字，
+                      大意是让懂行的用户知道该作品已换渠道生成，但是不能太直白」）。
+                      所以用「复检版」三个字：内行看得出这一份不是首轮出稿，普通客户看到也只觉得是
+                      「复检过的版本」，不写「换渠道」「换账号」这种把底牌摊开的话。
+                      只有 redo_round > 0 的稿子才有这一枚，首轮出稿一个字都不加。
+                    -->
+                    <span
+                      v-if="card.redoRound > 0"
+                      data-testid="intelligence-check-redo-badge"
+                      class="pointer-events-none absolute right-2 top-2 z-10 rounded-md bg-gray-900/55 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white/90 backdrop-blur-sm"
+                    >
+                      {{ t('admin.intelligenceCheck.card.redoBadge') }}
+                    </span>
                     <span
                       v-if="card.inProgress"
                       class="flex h-full flex-col items-center justify-center gap-3 text-xs text-gray-500 dark:text-gray-400"
@@ -253,6 +280,21 @@
                       >
                         {{ card.inProgress ? t('admin.intelligenceCheck.running') : t('admin.intelligenceCheck.rerun') }}
                       </button>
+                      <!--
+                        重做（2026-12-22 主人）：对作品不满意时不是简单重跑，而是
+                        「写下为什么不行 → 换一条渠道重新生成」，生成出来的稿子带「复检版」标记。
+                        只在管理端、只在今天、只在这条记录已经有结果（含执行失败）时出现。
+                      -->
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm shrink-0"
+                        data-testid="intelligence-check-redo"
+                        :disabled="!card.canRedo || card.redoing"
+                        :title="card.canRedo ? t('admin.intelligenceCheck.redo.hint') : t('admin.intelligenceCheck.redo.unavailable')"
+                        @click="openRedoDialog(card)"
+                      >
+                        {{ card.redoing ? t('admin.intelligenceCheck.redo.submitting') : t('admin.intelligenceCheck.redo.button') }}
+                      </button>
                     </div>
                   </footer>
                 </article>
@@ -340,6 +382,16 @@
           </div>
 
           <p
+            v-if="preview.redoRound > 0"
+            data-testid="intelligence-check-preview-redo"
+            class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs leading-5 text-gray-600 dark:border-dark-600 dark:bg-dark-900 dark:text-gray-300"
+          >
+            <span class="font-medium text-gray-800 dark:text-gray-100">{{ t('admin.intelligenceCheck.card.redoBadge') }}</span>
+            <span class="ml-1">{{ t('admin.intelligenceCheck.redo.previewHint') }}</span>
+            <span v-if="preview.redoReason" class="mt-1 block whitespace-pre-line text-[11px] text-gray-500 dark:text-gray-400">{{ preview.redoReason }}</span>
+          </p>
+
+          <p
             v-if="previewMode === 'preview'"
             class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200"
           >
@@ -368,6 +420,125 @@
             data-testid="intelligence-check-source"
             class="h-[70vh] w-full overflow-auto whitespace-pre rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs leading-relaxed text-gray-800 dark:border-dark-600 dark:bg-dark-900 dark:text-gray-200"
           ><code>{{ preview.html }}</code></pre>
+        </div>
+      </BaseDialog>
+
+      <!--
+        重做弹框（2026-12-22 主人）：
+        「当一个模型做出来的作品不满意时管理员可以点击重做，随后会弹出提示框，
+          该框的内容是用于在 A6 提交拉黑时所填的，理由综合到目前为止的情况总结一下，
+          三到五个即可，随后便可换渠道重新生成」。
+
+        所以这个框里只有两件东西：一份**可编辑**的理由草稿（后端按事实算好 3~5 条），
+        和一句「换到哪条渠道」。确认后换渠道重做，理由原文随新记录落库。
+        平台**不会**替管理员去 A6 提交拉黑 —— 那段文本是给他复制过去用的。
+      -->
+      <BaseDialog
+        :show="redo.show"
+        :title="t('admin.intelligenceCheck.redo.title')"
+        width="wide"
+        @close="closeRedoDialog"
+      >
+        <div v-if="redo.loading" class="flex h-24 items-center justify-center text-gray-400">
+          <Icon name="refresh" size="md" class="animate-spin" />
+        </div>
+        <div v-else class="space-y-3">
+          <!-- 换渠道：原渠道 → 目标渠道，一眼看清这次换到哪去 -->
+          <div
+            class="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs dark:border-dark-600 dark:bg-dark-900"
+            data-testid="intelligence-check-redo-channel"
+          >
+            <span class="font-medium text-gray-700 dark:text-gray-200">{{ t('admin.intelligenceCheck.redo.from') }}</span>
+            <span class="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-gray-700 dark:bg-dark-800 dark:text-gray-200">
+              {{ redo.plan?.from_account_name || '-' }}
+            </span>
+            <Icon name="arrowRight" size="xs" class="h-3 w-3 text-gray-400" />
+            <span class="font-medium text-gray-700 dark:text-gray-200">{{ t('admin.intelligenceCheck.redo.to') }}</span>
+            <span class="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+              {{ redo.plan?.to_account_name || '-' }}
+            </span>
+            <span v-if="redo.plan?.target_model_id" class="text-gray-500 dark:text-gray-400">
+              {{
+                redo.plan.source_model_id && redo.plan.source_model_id !== redo.plan.target_model_id
+                  ? t('admin.intelligenceCheck.redo.modelChanged', {
+                      from: redo.plan.source_model_id,
+                      to: redo.plan.target_model_id,
+                    })
+                  : t('admin.intelligenceCheck.redo.model', { model: redo.plan.target_model_id })
+              }}
+            </span>
+          </div>
+
+          <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">
+            {{ t('admin.intelligenceCheck.redo.reasonHint') }}
+          </p>
+
+          <!--
+            拉黑原因由管理员自己挑（2026-12-22 18:3x 主人：「拉黑原因不是说让我自己选吗」）。
+            六个选项来自后端 BanReasonOptions()，这里只渲染，不在前端再抄一份词表。
+            默认选中「按这条记录推荐的那句」；点一下切换单个，按住 Ctrl/⌘ 或多点几次可组合多条。
+          -->
+          <div class="space-y-1.5">
+            <p class="text-[11px] font-medium text-gray-600 dark:text-gray-300">
+              {{ t('admin.intelligenceCheck.redo.pickReason') }}
+            </p>
+            <div class="flex flex-wrap gap-1.5" data-testid="intelligence-check-redo-options">
+              <button
+                v-for="option in redo.plan?.reason_options ?? []"
+                :key="option"
+                type="button"
+                class="rounded-md border px-2 py-1 text-[11px] leading-4 transition"
+                :class="redoOptionSelected(option)
+                  ? 'border-primary-400 bg-primary-50 font-medium text-primary-700 dark:border-primary-500/60 dark:bg-primary-900/30 dark:text-primary-300'
+                  : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300'"
+                :aria-pressed="redoOptionSelected(option)"
+                :data-testid="`redo-option-${option}`"
+                @click="toggleRedoOption(option)"
+              >
+                {{ option }}
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            v-model="redo.reason"
+            rows="5"
+            data-testid="intelligence-check-redo-reason"
+            class="w-full rounded-lg border border-gray-200 bg-white p-3 text-xs leading-5 text-gray-800 focus:border-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:border-dark-600 dark:bg-dark-900 dark:text-gray-200"
+            @input="redoReasonDirty = true"
+          ></textarea>
+
+          <p v-if="redoReasonTooShort" data-testid="intelligence-check-redo-too-short" class="text-xs text-rose-600 dark:text-rose-400">
+            {{ t('admin.intelligenceCheck.redo.reasonTooShort', { min: REDO_REASON_MIN_CHARS }) }}
+          </p>
+
+          <p v-if="redo.error" class="text-xs text-rose-600 dark:text-rose-400">{{ redo.error }}</p>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-testid="intelligence-check-redo-copy"
+              :disabled="!redo.reason.trim() || redoReasonTooShort"
+              @click="copyRedoReason"
+            >
+              {{ t('admin.intelligenceCheck.redo.copy') }}
+            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" @click="closeRedoDialog">
+                {{ t('admin.intelligenceCheck.redo.cancel') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-testid="intelligence-check-redo-submit"
+                :disabled="redo.submitting || redoReasonTooShort"
+                @click="submitRedo"
+              >
+                {{ redo.submitting ? t('admin.intelligenceCheck.redo.submitting') : t('admin.intelligenceCheck.redo.submit') }}
+              </button>
+            </div>
+          </div>
         </div>
       </BaseDialog>
     </div>
@@ -467,7 +638,11 @@ export function buildAdminRunDays<T extends AdminRunDayRun>(
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
-import type { IntelligenceCheckReviewVerdict } from '@/api/admin/intelligenceCheck'
+import type {
+  IntelligenceCheckRedoPlan,
+  IntelligenceCheckReviewVerdict,
+} from '@/api/admin/intelligenceCheck'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import {
   intelligenceCheckPublicAPI,
   type IntelligenceCheckPublicCard
@@ -516,6 +691,22 @@ interface CheckCard {
   reviewing: boolean
   /** 该卡片是否可评审：跑测成功且产出了作品，与后端评审接口的准入条件一致。 */
   canReview: boolean
+  /**
+   * 该卡片是否可以「重做（换渠道复检）」（2026-12-22）。
+   *
+   * 门槛：管理员 + 今天 + 这条记录已经有终态（跑测完成或执行失败）+ 这次重做还没在跑。
+   * 与后端的准入判断一致（后端还会再拦一次「没有别的渠道」）。
+   */
+  canRedo: boolean
+  /** 重做请求提交中（弹框已确认、等接口回来）。 */
+  redoing: boolean
+  /**
+   * 第几轮重做：0 = 首轮出稿。
+   * > 0 时作品右上角挂「复检版」标记 —— 让懂行的人知道这一份是换渠道重新生成的。
+   */
+  redoRound: number
+  /** 重做时填的理由原文（只在重做稿上有；首轮出稿为空串）。 */
+  redoReason: string
   /**
    * 这条记录是不是「今天」的（本地自然日，与时间轴分桶同一把尺子）。
    *
@@ -599,6 +790,8 @@ const runningAccountIds = ref<number[]>([])
 // 评审中的键是 run.id：卡片按 run 立卡后，同一个账号可能有好几张卡，
 // 用账号 id 会让同账号的所有卡片一起转圈。
 const reviewingRunIds = ref<number[]>([])
+// 重做提交中的键也是 run.id（2026-12-22），理由同上。
+const redoingRunIds = ref<number[]>([])
 // 作品缩略图缓存：键是 run.id（不是账号 id）—— 同一个账号在 7 天里会出现多次，
 // 用账号做键时后一天的卡会显示前一天的作品（旧实现踩过这个坑）。
 const thumbnails = ref<Record<number, string>>({})
@@ -614,11 +807,72 @@ const preview = ref({
   html: '',
   byteLabel: '',
   runId: null as number | null,
-  modelId: ''
+  modelId: '',
+  /** 这一份是不是换渠道重做出来的（>0 就在大图里也标一下，并附上当时的理由）。 */
+  redoRound: 0,
+  redoReason: ''
 })
 // 弹窗里的两种看法：preview = 让沙箱 iframe 把作品渲染出来；source = 把模型输出的原文当纯文本看。
 // 默认给 preview —— 平时大家看的就是它，源码是主动切过去才看的。
 const previewMode = ref<'preview' | 'source'>('preview')
+
+/**
+ * 「重做（换渠道复检）」弹框的状态（2026-12-22）。
+ *
+ * plan 是打开弹框时向后端要的只读计划（换到哪条渠道 + 3~5 条理由草稿）；
+ * reason 是输入框里的文本，管理员可以随便改 —— 提交时原样落库，
+ * 这段文本同时就是他去 A6 提交拉黑时要填的内容。
+ */
+const redo = ref({
+  show: false,
+  loading: false,
+  submitting: false,
+  error: '',
+  reason: '',
+  runId: null as number | null,
+  plan: null as IntelligenceCheckRedoPlan | null
+})
+
+/**
+ * 封禁理由的最短长度（按「字」算）。
+ *
+ * 2026-12-22 主人：「拉黑最低要 5 个字」—— A6 的拉黑表单最少收 5 个字，
+ * 短了提交不进去。前端先拦一道，后端还会再拦一次（service 里的
+ * ErrIntelligenceCheckRedoReasonTooShort），两边都不指望对方。
+ */
+const REDO_REASON_MIN_CHARS = 5
+
+/** 输入框里现在有几个字（中文一个字算 1，不能用 .length 数 UTF-16 单元）。 */
+const redoReasonCharCount = computed(() => Array.from(redo.value.reason.trim()).length)
+/** 理由太短（1~4 个字）：提交与复制都要禁掉，免得他以为已经留好证据。 */
+const redoReasonTooShort = computed(
+  () => redoReasonCharCount.value > 0 && redoReasonCharCount.value < REDO_REASON_MIN_CHARS
+)
+
+/**
+ * 管理员自己手改过输入框之后，选项按钮就不再"抢"文本。
+ *
+ * 为什么需要这个标记：选项点是「把选中的几条重写进输入框」；如果管理员又手工补了一句
+ * 「这个模型今天已经出错 3 次」，再点一下选项就把那句覆盖了 —— 那是丢他的工作。
+ * 所以一旦手改，按钮只负责高亮，不再回写；他再点一下按钮才恢复由按钮驱动。
+ */
+const redoReasonDirty = ref(false)
+/** 当前选中的原因（多条时按 options 顺序拼，保证文案稳定）。 */
+const redoSelectedOptions = ref<string[]>([])
+
+const redoOptionSelected = (option: string) => redoSelectedOptions.value.includes(option)
+
+/** 点一下切换一条：选中 → 拼进输入框；取消 → 从输入框里去掉这一句。 */
+const toggleRedoOption = (option: string) => {
+  const selected = redoSelectedOptions.value.includes(option)
+    ? redoSelectedOptions.value.filter(item => item !== option)
+    : [...redoSelectedOptions.value, option]
+  redoSelectedOptions.value = selected
+  redoReasonDirty.value = false
+  // 按后端给的选项顺序输出，避免"点选顺序不同、理由读起来不一样"。
+  const ordered = (redo.value.plan?.reason_options ?? []).filter(item => selected.includes(item))
+  redo.value.reason = ordered.join('\n')
+}
 
 let thumbnailObserver: IntersectionObserver | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
@@ -908,6 +1162,13 @@ const adminCardFor = (run: IntelligenceCheckRunWithReview, isToday: boolean): Ch
     inProgress,
     reviewing: reviewingRunIds.value.includes(run.id),
     canReview,
+    // 重做：今天 + 已有终态（不是排队/跑测中）+ 这次没在提交中。
+    // 「没有别的渠道可换」后端会拒，前端只用 title 提示，不提前把按钮藏掉 ——
+    // 藏掉按钮管理员就不知道「这里本来能重做」。
+    canRedo: isAdmin.value && isToday && !inProgress,
+    redoing: redoingRunIds.value.includes(run.id),
+    redoRound: run.redo_round ?? 0,
+    redoReason: run.redo_reason ?? '',
     // 评审与重跑按钮只在「今天」这张卡上出现（2026-12-01 主人要求）。
     isToday,
     reviewNote: reviewNoteFor(verdict, reviewedAt),
@@ -946,6 +1207,14 @@ interface TimelineDay {
   weekdayLabel: string
   isToday: boolean
   cards: CheckCard[]
+  /**
+   * 当天合计文案（2026-12-22）：「本日 9 条 · 成功 5 · 失败 4」。
+   *
+   * 为什么要有：卡片一排摆开时根本数不清今天跑了几条、其中几条失败，
+   * 一旦后端少给几条也看不出来。把接口给的条数和成败分布摊在卡片上方，
+   * 主人一眼就能对账「页面上这些是不是全都在」。
+   */
+  summaryLabel: string
 }
 
 /**
@@ -983,6 +1252,12 @@ const publicCardFor = (card: IntelligenceCheckPublicCard, isToday: boolean): Che
     running: false,
     reviewing: false,
     canReview: false,
+    // 普通用户侧没有任何重做入口；重做稿的「复检版」标记仍然显示（那是作品属性，不是操作）。
+    canRedo: false,
+    redoing: false,
+    // 公开接口暂时不下发 redo_round：字段缺席按「首轮出稿」处理，不会误挂标记。
+    redoRound: (card as { redo_round?: number }).redo_round ?? 0,
+    redoReason: '',
     isToday,
     reviewNote: '',
     reviewNoteClass: REVIEW_NOTE_CLASSES.done,
@@ -1035,6 +1310,14 @@ const timelineDays = computed<TimelineDay[]>(() => {
   const todayKey = startOfLocalDay(now).getTime()
   return buildAdminRunDays(timelineSource.value, now).map(day => {
     const isToday = day.key === todayKey
+    // 每一格只放**那天真实产生的**记录：某天没有记录就是空桶，绝不跨天借记录来填。
+    // 同时把「是不是今天」交给卡片：模板按它决定要不要出评审 / 重跑按钮。
+    const cards = day.runs.map(item =>
+      item.run ? adminCardFor(item.run, isToday) : publicCardFor(item.card!, isToday)
+    )
+    // 「失败」只算**跑测执行失败**（runFailed）：评审不通过是业务结论，不是没跑成。
+    // 两种「失败」混在一个数字里，主人会以为渠道挂了，而实际只是作品被评审否了。
+    const failed = cards.filter(card => card.verdict === 'runFailed').length
     return {
       key: day.key,
       date: day.date,
@@ -1042,11 +1325,14 @@ const timelineDays = computed<TimelineDay[]>(() => {
       dateLabel: `${String(day.date.getMonth() + 1).padStart(2, '0')}-${String(day.date.getDate()).padStart(2, '0')}`,
       weekdayLabel: weekdayLabelOf(day.date),
       isToday,
-      // 每一格只放**那天真实产生的**记录：某天没有记录就是空桶，绝不跨天借记录来填。
-      // 同时把「是不是今天」交给卡片：模板按它决定要不要出评审 / 重跑按钮。
-      cards: day.runs.map(item =>
-        item.run ? adminCardFor(item.run, isToday) : publicCardFor(item.card!, isToday)
-      ),
+      cards,
+      summaryLabel: cards.length
+        ? t('admin.intelligenceCheck.timeline.daySummary', {
+            total: cards.length,
+            ok: cards.length - failed,
+            failed,
+          })
+        : '',
     }
   })
 })
@@ -1323,11 +1609,34 @@ const review = async (card: CheckCard, verdict: IntelligenceCheckReviewVerdict) 
       verdict === 'pass'
         ? t('admin.intelligenceCheck.card.approve')
         : t('admin.intelligenceCheck.card.reject')
-    showNotice(
-      result?.status_synced
-        ? t('admin.intelligenceCheck.reviewSubmittedSynced', { verdict: verdictLabel })
-        : t('admin.intelligenceCheck.reviewSubmitted', { verdict: verdictLabel })
-    )
+    // 2026-12-22：不通过会**禁用**这条上游渠道并自动写一句封禁理由。
+    // 提示里必须把理由原样带出来 —— 管理员要的就是这句「模型降智：…」，
+    // 免得还要再点进账号管理去翻。
+    const banReason = String(result?.ban_reason ?? '').trim()
+    const autoRedoAccount = result?.auto_redo_account_id ?? 0
+    const autoRedoWarning = String(result?.auto_redo_warning ?? '').trim()
+    if (banReason) {
+      // 2026-12-23：禁用之后会自动换一条渠道补一份稿子（复检版）。
+      // 提示里三件事一起说清：禁用了谁、理由是什么、有没有补上。
+      const suffix = autoRedoAccount > 0
+        ? t('admin.intelligenceCheck.redo.autoRedone', { account: autoRedoAccount })
+        : autoRedoWarning
+          ? t('admin.intelligenceCheck.redo.autoRedoFailed', { error: autoRedoWarning })
+          : ''
+      showNotice(
+        t('admin.intelligenceCheck.reviewBanned', {
+          verdict: verdictLabel,
+          account: result?.status_sync?.account_id ?? '',
+          reason: banReason
+        }) + (suffix ? ' ' + suffix : '')
+      )
+    } else {
+      showNotice(
+        result?.status_synced
+          ? t('admin.intelligenceCheck.reviewSubmittedSynced', { verdict: verdictLabel })
+          : t('admin.intelligenceCheck.reviewSubmitted', { verdict: verdictLabel })
+      )
+    }
   } catch (error: any) {
     appStore.showError(error?.message || t('admin.intelligenceCheck.error.review'))
   } finally {
@@ -1335,8 +1644,106 @@ const review = async (card: CheckCard, verdict: IntelligenceCheckReviewVerdict) 
   }
 }
 
-const openPreview = async (card: CheckCard) => {
-  if (!card.hasArtifact) return
+/**
+ * 打开「重做」弹框（2026-12-22）：先向后端要计划（换到哪条渠道 + 3~5 条理由草稿）。
+ *
+ * 为什么要请求一次而不是前端自己拼理由：理由里要写「同模型近 7 天跑测几次、
+ * 通过/不通过/执行失败各几次」「本次比平均慢多少」这类统计，前端手里没有这些数据；
+ * 让后端算，还能保证同一份数据每次给出的措辞一致。
+ *
+ * 请求失败（例如「没有别的渠道可换」）就把后端那句话原样显示在弹框里，
+ * 不自己编一句更委婉的 —— 管理员需要知道真实原因才能决定是换模型还是重跑。
+ */
+const openRedoDialog = async (card: CheckCard) => {
+  if (!isAdmin.value || !card.canRedo || card.redoing) return
+  if (card.latestRunId == null) return
+  redo.value = {
+    show: true,
+    loading: true,
+    submitting: false,
+    error: '',
+    reason: '',
+    runId: card.latestRunId,
+    plan: null
+  }
+  redoReasonDirty.value = false
+  redoSelectedOptions.value = []
+  try {
+    const plan = await adminAPI.intelligenceCheck.getRedoPlan(card.latestRunId)
+    redo.value.plan = plan
+    // 默认选中「按这条记录推荐的那句」，输入框先摆整份草稿（3~5 条）。
+    // 管理员点任何一个原因按钮，输入框就换成他选的那几条 —— 选择权在他手上。
+    const suggested = (plan.suggested_reason ?? '').trim()
+    const options = plan.reason_options ?? []
+    redoSelectedOptions.value = suggested && options.includes(suggested) ? [suggested] : []
+    redo.value.reason = plan.reason_text || (plan.reasons ?? []).join('\n')
+  } catch (error: any) {
+    redo.value.error =
+      extractApiErrorMessage(error, t('admin.intelligenceCheck.redo.planFailed'))
+  } finally {
+    redo.value.loading = false
+  }
+}
+
+const closeRedoDialog = () => {
+  if (redo.value.submitting) return
+  redo.value = { ...redo.value, show: false, error: '', plan: null, runId: null }
+}
+
+/**
+ * 提交重做：换渠道建一条新记录并开跑。
+ *
+ * 成功之后把新记录插进列表（卡片当场变成「跑测中 + 转圈」），再对齐一次权威列表；
+ * 理由原文已经随新记录落库，这里不重复展示 —— 它随时能在卡片上重开弹框看到。
+ */
+const submitRedo = async () => {
+  const runId = redo.value.runId
+  if (runId == null || redo.value.submitting) return
+  // 少于 5 个字 A6 那边收不了（2026-12-22 主人交代），按钮已经禁掉，这里再兜一层。
+  if (redoReasonTooShort.value) return
+  redo.value.submitting = true
+  redo.value.error = ''
+  redoingRunIds.value = [...redoingRunIds.value, runId]
+  try {
+    const result = await adminAPI.intelligenceCheck.redoRun(runId, redo.value.reason.trim())
+    if (result?.run) upsertAdminRun(result.run)
+    redo.value = { ...redo.value, show: false, plan: null, runId: null }
+    showNotice(
+      t('admin.intelligenceCheck.redo.submitted', {
+        channel: result?.plan?.to_account_name || '-',
+      })
+    )
+    startPolling()
+    startTicking()
+    void load(true)
+  } catch (error: any) {
+    redo.value.error = extractApiErrorMessage(error, t('admin.intelligenceCheck.redo.submitFailed'))
+  } finally {
+    redo.value.submitting = false
+    redoingRunIds.value = redoingRunIds.value.filter(id => id !== runId)
+  }
+}
+
+/**
+ * 把理由抄到剪贴板。
+ *
+ * 存在的理由：这段文本的下一站是 A6 的拉黑输入框，管理员要跨系统粘贴。
+ * 复制失败（浏览器不给权限）时退回提示 —— 输入框里的文本本身可以手动选中复制，不算阻断。
+ */
+const copyRedoReason = async () => {
+  const text = redo.value.reason.trim()
+  if (!text) return
+  // 太短的文本粘到 A6 里提交不进去，复制也没用 —— 先拦住并说清原因。
+  if (redoReasonTooShort.value) return
+  try {
+    await navigator.clipboard.writeText(text)
+    showNotice(t('admin.intelligenceCheck.redo.copied'))
+  } catch {
+    showNotice(t('admin.intelligenceCheck.redo.copyFailed'))
+  }
+}
+
+const openPreview = async (card: CheckCard) => {  if (!card.hasArtifact) return
   try {
     const html = await fetchArtifactHtml(card)
     // 每次打开都回到「预览」：主人平时看的就是它，源码要主动切过去。
@@ -1347,7 +1754,9 @@ const openPreview = async (card: CheckCard) => {
       html,
       byteLabel: card.byteLabel,
       runId: card.sourceRunId,
-      modelId: card.sourceModelId
+      modelId: card.sourceModelId,
+      redoRound: card.redoRound,
+      redoReason: card.redoReason
     }
   } catch (error: any) {
     appStore.showError(error?.message || t('admin.intelligenceCheck.error.load'))
@@ -1356,7 +1765,7 @@ const openPreview = async (card: CheckCard) => {
 
 const closePreview = () => {
   previewMode.value = 'preview'
-  preview.value = { show: false, title: '', html: '', byteLabel: '', runId: null, modelId: '' }
+  preview.value = { show: false, title: '', html: '', byteLabel: '', runId: null, modelId: '', redoRound: 0, redoReason: '' }
 }
 
 // 把作品原文存成 .html：用 Blob + a[download]，不经过后端，也不做任何内容改写

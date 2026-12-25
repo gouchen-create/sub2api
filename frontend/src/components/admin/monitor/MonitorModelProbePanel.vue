@@ -192,6 +192,12 @@ function emptyHealth(model: string): ModelHealthItem {
 
 // 模型清单来源：新接口的 model_health 优先；没有就退回到「主模型 + extra_models」
 // 这两个老字段 —— 这样后端字段还没上线时，列表照样能渲染出正确的模型行（优雅降级）。
+//
+// 2026-12-22 修：老路径里 extra_models_status **只装 extra 模型**，主模型那一行
+// 永远拿到 emptyHealth → 状态和成功率都显示「未采集」（主人报的就是这个）。
+// 现在后端列表会下发 model_health（每模型状态/成功率/延迟），走不到这条兜底；
+// 但老后端 / 缓存响应仍可能走到，所以这里把主模型自己的状态补上，
+// 至少「主模型跑没跑、这次通没通」不再丢。
 const rows = computed<Row[]>(() => {
   const health = props.monitor.model_health ?? []
   const customModels = new Set(
@@ -211,13 +217,27 @@ const rows = computed<Row[]>(() => {
   )
   return legacy.map((model) => {
     const s = byModel.get(model)
-    return {
-      model,
-      health: s
-        ? { ...emptyHealth(model), status: s.status, latency_ms: s.latency_ms }
-        : emptyHealth(model),
-      custom: customModels.has(model),
+    if (s) {
+      return {
+        model,
+        health: { ...emptyHealth(model), status: s.status, latency_ms: s.latency_ms },
+        custom: customModels.has(model),
+      }
     }
+    // 主模型不在 extra_models_status 里时，用渠道行自己的 primary_status / 延迟兜底：
+    // 这两个字段列表接口一直都有，够说明「最近一次通没通」。
+    if (model === props.monitor.primary_model) {
+      return {
+        model,
+        health: {
+          ...emptyHealth(model),
+          status: props.monitor.primary_status || '',
+          latency_ms: props.monitor.primary_latency_ms ?? null,
+        },
+        custom: customModels.has(model),
+      }
+    }
+    return { model, health: emptyHealth(model), custom: customModels.has(model) }
   })
 })
 

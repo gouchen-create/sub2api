@@ -21,6 +21,8 @@ const EXPECTED: Record<PlazaVendor, { brand: string; brandDark: string }> = {
   Gemini: { brand: '#4285F4', brandDark: '#8AB4F8' },
   Grok: { brand: '#111827', brandDark: '#E5E7EB' },
   Qwen: { brand: '#615CED', brandDark: '#A5A1F4' },
+  // 2026-12-23 追加的第 8 家（MiniMax：取官网图标左端的品红）
+  MiniMax: { brand: '#E4197E', brandDark: '#FF7AB0' },
   other: { brand: '#6B7280', brandDark: '#9CA3AF' },
 }
 
@@ -28,7 +30,7 @@ const HEX6 = /^#[0-9a-fA-F]{6}$/
 const HEX8 = /^#[0-9a-fA-F]{8}$/
 
 describe('vendorBrands —— 厂商品牌专属色', () => {
-  it('7 个厂商 + 兜底档都有一份品牌色，且与主人给的色值表逐条一致', () => {
+  it('每家厂商 + 兜底档都有一份品牌色，且与色值表逐条一致', () => {
     expect(Object.keys(VENDOR_BRANDS).sort()).toEqual([...PLAZA_VENDOR_ORDER, PLAZA_VENDOR_OTHER].sort())
     for (const vendor of [...PLAZA_VENDOR_ORDER, PLAZA_VENDOR_OTHER] as PlazaVendor[]) {
       expect(VENDOR_BRANDS[vendor]).toEqual(EXPECTED[vendor])

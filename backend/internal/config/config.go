@@ -335,6 +335,11 @@ type ImageStorageConfig struct {
 	PublicBaseURL   string `mapstructure:"public_base_url"`      // 配了则返回 public_base_url/key 直链；否则 presigned
 	PresignExpiry   int    `mapstructure:"presign_expiry_hours"` // public_base_url 为空时的 presigned 过期时长(小时)
 	MaxDownloadByte int64  `mapstructure:"max_download_bytes"`   // 下载上游 url 图片的字节上限
+
+	// 转存调参：后台面板可改，config.yaml 只作为默认值来源。
+	DownloadTimeoutSeconds int `mapstructure:"download_timeout_seconds"` // 拉取单张图片并读完 body 的超时(秒)
+	TransferRetryCount     int `mapstructure:"transfer_retry_count"`     // 读取超时/中断后的自动重试次数
+	MaxTransferConcurrency int `mapstructure:"max_transfer_concurrency"` // 后台同时转存的图片数量上限
 }
 
 // IsConfigured 检查对象存储必要字段是否已配置
@@ -2521,6 +2526,10 @@ func setDefaults() {
 	viper.SetDefault("image_storage.force_path_style", false)
 	viper.SetDefault("image_storage.presign_expiry_hours", 24)
 	viper.SetDefault("image_storage.max_download_bytes", 33554432)
+	// 转存调参默认值（后台面板可改）：超时 120s、重试 2 次、并发 3。
+	viper.SetDefault("image_storage.download_timeout_seconds", 120)
+	viper.SetDefault("image_storage.transfer_retry_count", 2)
+	viper.SetDefault("image_storage.max_transfer_concurrency", 3)
 	// Registered with empty defaults so AutomaticEnv can reach them: viper only
 	// decodes keys present in AllKeys(), so a credential that is supplied purely
 	// via IMAGE_STORAGE_* and never appears in config.yaml would be dropped and

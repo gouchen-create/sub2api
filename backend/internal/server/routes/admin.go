@@ -787,6 +787,11 @@ func registerIntelligenceCheckRoutes(admin *gin.RouterGroup, h *handler.Handlers
 		runs.GET("/:id/artifact", h.Admin.IntelligenceCheck.GetArtifact)
 		// 人工评审走 PATCH：只改 verdict / 评审人 / 评审时间，不重跑跑测。
 		runs.PATCH("/:id/review", h.Admin.IntelligenceCheck.ReviewRun)
+		// 「重做」= 换一条渠道重新生成同一道题（2026-12-22）。
+		// plan 只读（算换到哪条渠道 + 3~5 条拉黑理由草稿），redo 才真的建记录并开跑。
+		// 注意：这两个入口都不会向 A6 提交拉黑，理由只落库 + 交给管理员带走。
+		runs.GET("/:id/redo-plan", h.Admin.IntelligenceCheck.RedoPlan)
+		runs.POST("/:id/redo", h.Admin.IntelligenceCheck.RedoRun)
 	}
 }
 

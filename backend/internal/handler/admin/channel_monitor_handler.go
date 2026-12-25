@@ -328,6 +328,18 @@ type channelMonitorResponse struct {
 	// PlazaHealthModels 这个渠道里「会在模型广场显示健康度」的模型名（2026-12-10）。
 	// 空数组 = 一个都不显示；前端据此给每个模型画开关。
 	PlazaHealthModels []string `json:"plaza_health_models"`
+
+	// ModelHealth 这条渠道下**每个模型**在窗口内的健康状态（2026-12-22 补）。
+	//
+	// 为什么列表要带上它：渠道列表页点开一条渠道就能看到「每个模型一行」的检测结果 /
+	// 成功率 / 延迟（前端 MonitorModelProbePanel 读的就是 model_health 这个字段）。
+	// 以前列表不下发它，前端只能退回「主模型 + extra_models_status」的老路径，
+	// 而那条老路径里没有主模型自己的行 —— 主模型那行于是永远显示「未采集」，
+	// 成功率那一列整列空着（主人报的「所有的主模型都显示未采集」就是这个）。
+	//
+	// 口径与 GET /admin/channel-monitors/model-health 完全一致（同一个 service 函数算的），
+	// 两个入口不会给出两套数字。
+	ModelHealth []channelMonitorModelHealthResponse `json:"model_health"`
 }
 
 type channelMonitorCheckResultResponse struct {
@@ -597,11 +609,68 @@ func (h *ChannelMonitorHandler) List(c *gin.Context) {
 	}
 
 	summaries := h.batchSummaryFor(c, items)
+	// 逐模型健康：与 model-health 接口同一个 service 函数（复用已经读出来的渠道对象，
+	// 只多一条批量聚合 SQL）。这一步失败不影响列表渲染 —— 前端会退回老路径，
+	// 只是主模型那行会显示「未采集」，所以这里只记日志、不报错。
+	modelHealth := h.modelHealthForList(c, items, monitorModelHealthListWindow)
 	out := make([]*channelMonitorResponse, 0, len(items))
 	for _, m := range items {
-		out = append(out, buildListItemResponse(m, summaries[m.ID]))
+		resp := buildListItemResponse(m, summaries[m.ID])
+		resp.ModelHealth = modelHealth[m.ID]
+		out = append(out, resp)
 	}
 	response.Paginated(c, out, total, page, pageSize)
+}
+
+// monitorModelHealthListWindow 列表里带出的逐模型健康统计窗口。
+// 与独立 model-health 接口的默认窗口保持一致（前端那两个入口看到的是同一套数字）。
+const monitorModelHealthListWindow = service.MonitorModelHealthDefaultWindow
+
+// modelHealthForList 批量算「每渠道每模型」的健康，供列表接口带出。
+// 出错只记日志并返回空 map：列表本身（渠道配置 + 主模型状态）不能因此挂掉。
+func (h *ChannelMonitorHandler) modelHealthForList(
+	c *gin.Context,
+	items []*service.ChannelMonitor,
+	window time.Duration,
+) map[int64][]channelMonitorModelHealthResponse {
+	out := make(map[int64][]channelMonitorModelHealthResponse, len(items))
+	if len(items) == 0 {
+		return out
+	}
+	statuses, err := h.monitorService.ModelProbeHealthFor(c.Request.Context(), items, window)
+	if err != nil {
+		// 列表页只是「带上逐模型健康」这一项增强，失败不能把整页打挂：
+		// 记一条 warn，前端退回老路径（主模型那行会显示未采集，但列表仍然可用）。
+		slog.Warn("channel_monitor: list model health failed", "error", err)
+		return out
+	}
+	for _, m := range items {
+		rows := statuses[m.ID]
+		if len(rows) == 0 {
+			continue
+		}
+		converted := make([]channelMonitorModelHealthResponse, 0, len(rows))
+		for _, s := range rows {
+			item := channelMonitorModelHealthResponse{
+				MonitorID:      m.ID,
+				MonitorName:    m.Name,
+				Platform:       m.Platform,
+				Model:          s.Model,
+				Status:         s.Status,
+				LatencyMs:      s.LatencyMs,
+				SuccessRate:    s.SuccessRate,
+				SampleCount:    s.SampleCount,
+				HasCustomProbe: s.HasCustomProbe,
+			}
+			if s.CheckedAt != nil {
+				formatted := s.CheckedAt.UTC().Format(time.RFC3339)
+				item.CheckedAt = &formatted
+			}
+			converted = append(converted, item)
+		}
+		out[m.ID] = converted
+	}
+	return out
 }
 
 // batchSummaryFor 批量聚合 latest + 7d 可用率，避免每行 2 次 SQL（消除 N+1）。

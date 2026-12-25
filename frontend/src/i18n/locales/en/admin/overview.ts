@@ -114,6 +114,12 @@ export default {
         publicBaseUrl: 'Public base URL',
         publicBaseUrlPlaceholder: 'Leave empty to return presigned links',
         presignExpiryHours: 'Presigned link TTL (hours)',
+        downloadTimeoutSeconds: 'Image download/offload timeout (seconds)',
+        downloadTimeoutHint: '30–300; longest wait for fetching one upstream image and reading its body',
+        transferRetryCount: 'Offload retry count',
+        transferRetryHint: '0–5; retries automatically when the body read times out or the connection breaks (1–2s apart)',
+        maxTransferConcurrency: 'Max concurrent offloads',
+        maxTransferConcurrencyHint: '1–10; caps how many images are fetched from upstream at once, the rest queue up',
         saved: 'Async image object storage saved'
       },
       schedule: {

@@ -18,10 +18,18 @@ const HEALTH_STATES: readonly string[] = ['healthy', 'warning', 'critical', 'unk
 
 /**
  * 成功率统计窗口的文案。
- * 数字来源：后端 plazaChannelHealthWindowDays = 7（近 7 天），不是 24 小时 ——
- * 卡片的默认文案是「近 24 小时」，广场这里必须覆盖掉，不然标的是错的窗口。
+ *
+ * 2026-12-22 主人定死：「渠道健康的成功率以下面的条形块去判定，不要以 7 天内的去判定，
+ * 渠道健康的结论以最近 30 次试探为准」。所以后端在有逐次探测序列时改用最近 30 次算成功率，
+ * 这里标的窗口必须跟着改，否则「97.0% · 近 7 天」就是一句假话。
+ *
+ * 后端只在**没有任何逐次历史**的条目上还留着 7 天口径（那种渠道没有条带可依据），
+ * 用 HEALTH_WINDOW_LABEL_FALLBACK 标注，别把两个口径说成同一个。
  */
-export const HEALTH_WINDOW_LABEL = '近 7 天'
+export const HEALTH_WINDOW_LABEL = '近 30 次'
+
+/** 没有逐次探测历史时的兜底窗口（后端的 7 天统计，广场上这种条目很少）。 */
+export const HEALTH_WINDOW_LABEL_FALLBACK = '近 7 天'
 
 /**
  * 公开设置里的总开关。
@@ -75,13 +83,19 @@ export function probesOf(ch: PlazaModelChannelHealth | null | undefined): string
 /**
  * 健康条的悬停说明：说清「这条数据来自哪条渠道、采了多少次」。
  * 空白渠道名（后端拿不到时给空串）就退回空串，让组件用自己的默认文案。
+ *
+ * 窗口文案按「有没有逐次序列」分两种（与 cardHealthAttrs 的判断同一套）：
+ * 有条带 = 最近 30 次；没有 = 后端退回的 7 天统计。
  */
-export function healthTooltipOf(ch: PlazaModelChannelHealth | null | undefined): string {
+export function healthTooltipOf(
+  ch: PlazaModelChannelHealth | null | undefined,
+  windowLabel: string = HEALTH_WINDOW_LABEL
+): string {
   if (!ch) return ''
   const name = ch.channel_name?.trim()
   if (!name) return ''
   const samples = ch.sample_count > 0 ? ` · ${ch.sample_count} 次探测` : ''
-  return `${name} · ${HEALTH_WINDOW_LABEL}${samples}`
+  return `${name} · ${windowLabel}${samples}`
 }
 
 /** 卡片需要的健康相关 props，一次性拼好，省得模板里写一长串三元。 */
@@ -122,12 +136,16 @@ export function cardHealthAttrs(
       healthTooltip: ''
     }
   }
+  const probes = probesOf(ch)
+  // 有条带就用「最近 30 次」标注（后端这时也是按最近 30 次算的成功率）；
+  // 没有条带说明后端连逐次历史都没查到，成功率退回 7 天口径，标注也要跟着退。
+  const windowLabel = probes ? HEALTH_WINDOW_LABEL : HEALTH_WINDOW_LABEL_FALLBACK
   return {
     showHealth: true,
     health: toHealthState(ch),
     successRate: ch.success_rate ?? null,
-    probes: probesOf(ch),
-    healthWindowLabel: HEALTH_WINDOW_LABEL,
-    healthTooltip: healthTooltipOf(ch)
+    probes,
+    healthWindowLabel: windowLabel,
+    healthTooltip: healthTooltipOf(ch, windowLabel)
   }
 }

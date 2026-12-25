@@ -299,4 +299,33 @@ describe('admin BackupView', () => {
     await flushPromises()
     expect(deleteBackup).toHaveBeenCalledWith('archived', true)
   })
+
+  // 2026-12-23：面板上补的三个转存参数（超时 / 重试 / 并发）。
+  it('显示转存参数并在老配置缺字段时回落到默认值', async () => {
+    getImageStorageConfig.mockResolvedValue({ config: {}, secret_configured: false })
+    const wrapper = mountBackupView()
+    await flushPromises()
+
+    const value = (testId: string) => (wrapper.get(`[data-testid="${testId}"]`).element as HTMLInputElement).value
+    expect(value('image-storage-download-timeout')).toBe('120')
+    expect(value('image-storage-retry-count')).toBe('2')
+    expect(value('image-storage-max-concurrency')).toBe('3')
+    expect(wrapper.text()).toContain('admin.backup.imageStorage.downloadTimeoutSeconds')
+    expect(wrapper.text()).toContain('admin.backup.imageStorage.transferRetryCount')
+    expect(wrapper.text()).toContain('admin.backup.imageStorage.maxTransferConcurrency')
+  })
+
+  it('加载已保存的转存参数', async () => {
+    getImageStorageConfig.mockResolvedValue({
+      config: { download_timeout_seconds: 45, transfer_retry_count: 4, max_transfer_concurrency: 7 },
+      secret_configured: false,
+    })
+    const wrapper = mountBackupView()
+    await flushPromises()
+
+    const value = (testId: string) => (wrapper.get(`[data-testid="${testId}"]`).element as HTMLInputElement).value
+    expect(value('image-storage-download-timeout')).toBe('45')
+    expect(value('image-storage-retry-count')).toBe('4')
+    expect(value('image-storage-max-concurrency')).toBe('7')
+  })
 })

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
@@ -35,6 +36,11 @@ type ImageStorageSettings struct {
 	PublicBaseURL    string `json:"public_base_url"`
 	PresignExpiry    int    `json:"presign_expiry_hours"`
 	MaxDownloadBytes int64  `json:"max_download_bytes"`
+
+	// 转存调参（2026-12-23 主人要求补在面板上）：超时 / 重试 / 并发。
+	DownloadTimeoutSeconds int `json:"download_timeout_seconds"`
+	TransferRetryCount     int `json:"transfer_retry_count"`
+	MaxTransferConcurrency int `json:"max_transfer_concurrency"`
 
 	// 以下仅在 ReuseBackupS3 为假时使用
 	Endpoint        string `json:"endpoint"`
@@ -120,7 +126,12 @@ func (s *ImageStorageSettingService) resolve() (*ImageResultUploader, bool) {
 		logger.L().Error("image_storage.client_build_failed; async image tasks stay disabled", zap.Error(err))
 		return nil, false
 	}
-	s.uploader = NewImageResultUploader(storage, cfg.Prefix, cfg.MaxDownloadByte, nil)
+	s.uploader = NewImageResultUploaderWithOptions(storage, cfg.Prefix, ImageUploaderOptions{
+		MaxDownloadBytes: cfg.MaxDownloadByte,
+		DownloadTimeout:  time.Duration(clampImageDownloadTimeoutSeconds(cfg.DownloadTimeoutSeconds)) * time.Second,
+		RetryCount:       clampImageTransferRetries(cfg.TransferRetryCount),
+		MaxConcurrency:   clampImageTransferConcurrency(cfg.MaxTransferConcurrency),
+	})
 	s.enabled = true
 	return s.uploader, true
 }
@@ -147,6 +158,9 @@ func (s *ImageStorageSettingService) Get(ctx context.Context) (*ImageStorageSett
 		settings = settingsFromConfig(s.fallback)
 	}
 	settings.SecretAccessKey = ""
+	// 老数据里没有转存调参这三个字段（2026-12-23 才加），读出来是 0。
+	// 回给前端前先归一化，面板上显示的就是真正生效的值，而不是一排 0。
+	normalizeImageStorageSettings(settings)
 	return settings, nil
 }
 
@@ -250,6 +264,10 @@ func (s *ImageStorageSettingService) toImageStorageConfig(ctx context.Context, i
 		AccessKeyID:     in.AccessKeyID,
 		SecretAccessKey: in.SecretAccessKey,
 		ForcePathStyle:  in.ForcePathStyle,
+
+		DownloadTimeoutSeconds: in.DownloadTimeoutSeconds,
+		TransferRetryCount:     in.TransferRetryCount,
+		MaxTransferConcurrency: in.MaxTransferConcurrency,
 	}
 
 	if in.ReuseBackupS3 {
@@ -301,6 +319,21 @@ func (s *ImageStorageSettingService) load(ctx context.Context) (*ImageStorageSet
 	if err := json.Unmarshal([]byte(raw), &settings); err != nil {
 		return nil, fmt.Errorf("parse image storage settings: %w", err)
 	}
+	// 转存调参是 2026-12-23 才加的字段，之前存下的行里根本没有它们。
+	// "重试 0 次"本身是合法值，所以只能按 key 是否存在判断缺字段，
+	// 缺了就补文档里的默认值（120s / 2 次 / 3 并发）。
+	var stored map[string]json.RawMessage
+	if json.Unmarshal([]byte(raw), &stored) == nil {
+		if _, ok := stored["download_timeout_seconds"]; !ok {
+			settings.DownloadTimeoutSeconds = defaultImageDownloadTimeoutSeconds
+		}
+		if _, ok := stored["transfer_retry_count"]; !ok {
+			settings.TransferRetryCount = defaultImageTransferRetries
+		}
+		if _, ok := stored["max_transfer_concurrency"]; !ok {
+			settings.MaxTransferConcurrency = defaultImageTransferConcurrency
+		}
+	}
 	return &settings, nil
 }
 
@@ -317,6 +350,10 @@ func settingsFromConfig(cfg config.ImageStorageConfig) *ImageStorageSettings {
 		AccessKeyID:      cfg.AccessKeyID,
 		SecretAccessKey:  cfg.SecretAccessKey,
 		ForcePathStyle:   cfg.ForcePathStyle,
+
+		DownloadTimeoutSeconds: cfg.DownloadTimeoutSeconds,
+		TransferRetryCount:     cfg.TransferRetryCount,
+		MaxTransferConcurrency: cfg.MaxTransferConcurrency,
 	}
 }
 
@@ -344,4 +381,8 @@ func normalizeImageStorageSettings(in *ImageStorageSettings) {
 	if in.MaxDownloadBytes <= 0 {
 		in.MaxDownloadBytes = defaultImageMaxDownloadBytes
 	}
+	// 转存调参：越界一律夹到边界，不报错——面板保存不该因为填快了一格就失败。
+	in.DownloadTimeoutSeconds = clampImageDownloadTimeoutSeconds(in.DownloadTimeoutSeconds)
+	in.TransferRetryCount = clampImageTransferRetries(in.TransferRetryCount)
+	in.MaxTransferConcurrency = clampImageTransferConcurrency(in.MaxTransferConcurrency)
 }

@@ -27,6 +27,7 @@ export interface VendorBrand {
 
 /**
  * 厂商 → 品牌色。前 7 个是主人 2026-11-24 给的色值表，逐条照搬。
+ * `MiniMax` 是 2026-12-23 追加的第 8 家（主人：「这应该是 minmax，而不是其他」）。
  * `other` 是认不出前缀的兜底档：给中性灰，**不冒充**任何一家的品牌色。
  */
 export const VENDOR_BRANDS: Record<PlazaVendor, VendorBrand> = {
@@ -44,6 +45,10 @@ export const VENDOR_BRANDS: Record<PlazaVendor, VendorBrand> = {
   Grok: { brand: '#111827', brandDark: '#E5E7EB' },
   // 通义紫
   Qwen: { brand: '#615CED', brandDark: '#A5A1F4' },
+  // MiniMax（2026-12-23 新增）：取它家官网图标左端那块品红 #E4197E
+  // （图标本身是「品红 → 橙 #FD563A」的渐变，单个色值只能取一端；取品红是为了和
+  // Claude 的陶土橙 #D97757 彻底分开，不然两格在顶栏上分不出是谁）
+  MiniMax: { brand: '#E4197E', brandDark: '#FF7AB0' },
   // 兜底档：中性灰
   other: { brand: '#6B7280', brandDark: '#9CA3AF' },
 }

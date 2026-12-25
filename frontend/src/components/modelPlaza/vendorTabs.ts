@@ -12,7 +12,11 @@ import { BILLING_MODE_IMAGE } from '@/constants/channel'
 import type { GroupChip } from './types'
 import { sortByReleaseDesc } from './modelRelease'
 
-/** Pro 页的厂商分档。前 7 个是主人点名要的按钮，`other` 是认不出前缀时的兜底。 */
+/**
+ * Pro 页的厂商分档。前 7 个是主人点名要的按钮，`MiniMax` 是 2026-12-23 追加的
+ * （主人：「这应该是 minmax，而不是其他」—— minmax 那一组模型原来全落进「其他」），
+ * `other` 是认不出前缀时的兜底。
+ */
 export type PlazaVendor =
   | 'codex'
   | 'Claude'
@@ -21,6 +25,7 @@ export type PlazaVendor =
   | 'Gemini'
   | 'Grok'
   | 'Qwen'
+  | 'MiniMax'
   | 'other'
 
 /**
@@ -45,7 +50,8 @@ export type PlazaTabKey = PlazaVendor | typeof PLAZA_TAB_IMAGE
 
 /**
  * 按钮顺序（主人 2026-11-24 定死，别改）。
- * ⚠️ 这里只列 7 个真厂商：`other` 由视图追加到末尾，免得它夹在中间。
+ * ⚠️ 这里只列真厂商：`other` 由视图追加到末尾，免得它夹在中间。
+ * 2026-12-23 主人追加 MiniMax —— **只能往末尾追加**，前面 7 个的顺序一个字都没动。
  */
 export const PLAZA_VENDOR_ORDER: readonly PlazaVendor[] = [
   'codex',
@@ -54,7 +60,8 @@ export const PLAZA_VENDOR_ORDER: readonly PlazaVendor[] = [
   'GLM',
   'Gemini',
   'Grok',
-  'Qwen'
+  'Qwen',
+  'MiniMax'
 ]
 
 /**
@@ -69,6 +76,7 @@ export const PLAZA_VENDOR_LABELS: Record<PlazaVendor, string> = {
   Gemini: 'Gemini',
   Grok: 'Grok',
   Qwen: 'Qwen',
+  MiniMax: 'MiniMax',
   other: ''
 }
 
@@ -92,6 +100,8 @@ export const PLAZA_VENDOR_BADGES: Record<PlazaVendor, string> = {
   Grok: 'xAI',
   // Qwen（通义千问）是阿里云的
   Qwen: 'Alibaba',
+  // MiniMax（稀宇科技）：公司英文名和产品线同名，卡片上就写 MiniMax
+  MiniMax: 'MiniMax',
   // 兜底档由视图用 i18n 文案覆盖
   other: ''
 }
@@ -109,6 +119,8 @@ export interface PlazaVendorTabItem {
  * 前缀 → 厂商。
  * · `gpt-` 与 `codex-` 都归 codex（gpt-5.1-codex / codex-mini-latest 是同一家）；
  * · `qwen` **不带横线**：库里同时存在 qwen3-max 与 qwen-max 两种写法；
+ * · `minimax` **同样不带横线**（2026-12-23）：线上是 minimax-m4 / minimax-m3.1-flash，
+ *   但不带横线更稳 —— 以后出现 minimax2-xx 这种写法也不会掉进「其他」；
  * · 匹配前统一 trim + 转小写，免得大小写或首尾空格把模型甩进「其他」。
  */
 const VENDOR_PREFIXES: readonly (readonly [string, PlazaVendor])[] = [
@@ -119,6 +131,7 @@ const VENDOR_PREFIXES: readonly (readonly [string, PlazaVendor])[] = [
   ['glm-', 'GLM'],
   ['gemini-', 'Gemini'],
   ['grok-', 'Grok'],
+  ['minimax', 'MiniMax'],
   ['qwen', 'Qwen']
 ]
 
