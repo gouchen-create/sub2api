@@ -140,35 +140,6 @@ const series = computed(() => {
   return list
 })
 
-/** 同一模型同一等级的两套点连一条虚线；同一模型的各等级再连一条浅色线。 */
-const levelPairs = computed(() => {
-  const byKey = new Map<string, { official?: ParetoPoint; site?: ParetoPoint }>()
-  for (const point of props.points) {
-    const key = point.modelId + '::' + point.level
-    const entry = byKey.get(key) ?? {}
-    if (point.isSite) entry.site = point
-    else entry.official = point
-    byKey.set(key, entry)
-  }
-  return [...byKey.values()].filter((entry) => entry.official && entry.site) as Array<{
-    official: ParetoPoint
-    site: ParetoPoint
-  }>
-})
-
-const families = computed(() => {
-  const grouped = new Map<string, ParetoPoint[]>()
-  for (const point of props.points) {
-    const key = point.modelId + (point.isSite ? '::site' : '::official')
-    const list = grouped.get(key) ?? []
-    list.push(point)
-    grouped.set(key, list)
-  }
-  return [...grouped.values()]
-    .filter((rows) => rows.length > 1)
-    .map((rows) => [...rows].sort((a, b) => xOf(a, props.metric) - xOf(b, props.metric)))
-})
-
 function geometricMean(values: number[]): number | null {
   const usable = values.filter((value) => value > 0)
   if (!usable.length) return null
@@ -185,7 +156,8 @@ const splitPrice = computed(() => {
 const bounds = computed(() => {
   const values = props.points.map((point) => xOf(point, props.metric)).filter((value) => value > 0)
   if (!values.length) return { min: 0.01, max: 10 }
-  return { min: Math.min(...values) * 0.15, max: Math.max(...values) * 1.6 }
+  // 只留一点点边距：左边空白太多会把点全挤到右边
+  return { min: Math.min(...values) * 0.92, max: Math.max(...values) * 1.1 }
 })
 
 /** 对数刻度：每个数量级取 1/2/3/5/7，再按画布宽度抽稀。 */
@@ -283,52 +255,24 @@ const quadrantPlugin: Plugin<'scatter'> = {
   }
 }
 
-/** 同一模型各等级之间的浅色连线 + 官方↔本站的虚线。 */
-const pairPlugin: Plugin<'scatter'> = {
-  id: 'paretoPairs',
-  beforeDatasetsDraw(chart) {
-    const { ctx } = chart
-    // 平时不画同族连线，只在悬停某个模型时把它的各等级连起来，避免点一多满屏都是线。
-    if (!hoveredModel.value) return
-    ctx.save()
-
-    for (const rows of families.value) {
-      if (rows[0]!.modelId !== hoveredModel.value) continue
-      ctx.strokeStyle = colors.value.familyLineActive
-      ctx.lineWidth = 1.6
-      ctx.setLineDash([])
-      ctx.beginPath()
-      rows.forEach((point, index) => {
-        const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
-        const py = chart.scales.y.getPixelForValue(point.index)
-        if (index === 0) ctx.moveTo(px, py)
-        else ctx.lineTo(px, py)
-      })
-      ctx.stroke()
-    }
-
-    for (const pair of levelPairs.value) {
-      if (pair.site.modelId !== hoveredModel.value) continue
-      ctx.strokeStyle = colors.value.familyLineActive
-      ctx.lineWidth = 1.4
-      ctx.setLineDash([3, 3])
-      ctx.beginPath()
-      ctx.moveTo(chart.scales.x.getPixelForValue(xOf(pair.official, props.metric)), chart.scales.y.getPixelForValue(pair.official.index))
-      ctx.lineTo(chart.scales.x.getPixelForValue(xOf(pair.site, props.metric)), chart.scales.y.getPixelForValue(pair.site.index))
-      ctx.stroke()
-    }
-
-    ctx.restore()
-  }
-}
-
 /** 两条阶梯前沿。 */
 const frontierPlugin: Plugin<'scatter'> = {
   id: 'paretoFrontier',
   beforeDatasetsDraw(chart) {
     const { ctx } = chart
-    // 前沿就是相邻前沿点之间的直线段：不做插值、不做平滑，读起来最直接。
-    const drawPath = (points: ParetoPoint[], color: string) => {
+    // 前沿就是相邻前沿点之间的直线段。价格相差不到 3% 的点视作同一个价位，
+    // 只保留分数更高的那个，避免出现一堆竖直的「台阶」。
+    const drawPath = (raw: ParetoPoint[], color: string) => {
+      const points: ParetoPoint[] = []
+      for (const point of raw) {
+        const price = xOf(point, props.metric)
+        const last = points[points.length - 1]
+        if (last && Math.abs(price - xOf(last, props.metric)) / xOf(last, props.metric) < 0.03) {
+          if (point.index > last.index) points[points.length - 1] = point
+          continue
+        }
+        points.push(point)
+      }
       if (points.length < 2) return
       ctx.beginPath()
       ctx.strokeStyle = color
@@ -365,7 +309,7 @@ const labelPlugin: Plugin<'scatter'> = {
       .filter((dot) => Number.isFinite(dot.x) && Number.isFinite(dot.y))
 
     const hitsDot = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
-      dots.some((dot) => dot.x >= rect.x1 - 3 && dot.x <= rect.x2 + 3 && dot.y >= rect.y1 - 3 && dot.y <= rect.y2 + 3)
+      dots.some((dot) => dot.x >= rect.x1 - 4 && dot.x <= rect.x2 + 4 && dot.y >= rect.y1 - 4 && dot.y <= rect.y2 + 4)
 
     const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
       hitsDot(rect) || placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
@@ -403,11 +347,12 @@ const labelPlugin: Plugin<'scatter'> = {
         : [right, aboveRight, belowRight, above, below, left, aboveLeft, belowLeft]
 
       for (const candidate of candidates) {
+        // 四周各留 4px，连描边一起算进去，避免视觉上贴着或压住
         const rect = {
-          x1: px + candidate.dx - 2,
-          y1: py + candidate.dy - fontSize,
-          x2: px + candidate.dx + width + 2,
-          y2: py + candidate.dy + 3
+          x1: px + candidate.dx - 4,
+          y1: py + candidate.dy - fontSize - 2,
+          x2: px + candidate.dx + width + 4,
+          y2: py + candidate.dy + 4
         }
         if (rect.x1 < chart.chartArea.left - 4 || rect.x2 > chart.chartArea.right + 4) continue
         if (overlaps(rect)) continue
@@ -428,7 +373,7 @@ const labelPlugin: Plugin<'scatter'> = {
   }
 }
 
-const chartPlugins: Plugin<'scatter'>[] = [quadrantPlugin, pairPlugin, frontierPlugin, labelPlugin]
+const chartPlugins: Plugin<'scatter'>[] = [quadrantPlugin, frontierPlugin, labelPlugin]
 
 const chartOptions = computed<ChartOptions<'scatter'>>(() => {
   const { min, max } = bounds.value
