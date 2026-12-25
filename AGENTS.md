@@ -16,7 +16,13 @@
 - **pnpm 必须是 9.x**：10/11 会改写 `pnpm-lock.yaml` 并丢弃 `package.json` 里的 `pnpm.overrides` 安全覆盖。
   本机用 `SUB2API_PNPM_HOME` 指向 pnpm 9 的 `node_modules\.bin`（例如 `C:\Users\1\.local-pnpm9\node_modules\.bin`）。
 - 前端构建产物直接落到 `backend/internal/web/dist`，再由 `go:embed` 打进二进制；所以**二进制即前后端一体**，不要单独部署前端。
-- 分支：`main` 跟上游（Wei-Shaw/sub2api），定制功能在 `chenshuapi-*` 分支上做。
+
+### 分支模型（不可违反）
+
+- `main` = **上游 Wei-Shaw/sub2api 的镜像**，必须与官方仓库保持一致。**禁止**在 `main` 上提交任何本家改动（改文档、删 workflow、改脚本都不行），也**禁止**把 `chenshuapi-*` 合并回 `main`。
+- 同步方向只有一个：上游 → `main` → 合并进 `chenshuapi-*`。所有定制（功能、技能、规则、版本号）都落在 `chenshuapi-*`。
+- 因为 `main` 保持上游原样，`.github/workflows/*.yml` 在 `main` 上**依然存在**（本分支已删除）。每次从上游同步后需要在本分支**重新删一遍**：合并时它们会以 "deleted by us" 冲突形式回来，按删除处理。
+- GitHub 的 Actions 列表读默认分支，所以页面上会一直显示这 5 个 workflow —— 属预期。若不想让它们运行，应在仓库设置里整体关闭 Actions，而不是去改 `main`。
 
 ## 2. 提交与推送（强制）
 
@@ -55,7 +61,7 @@
 
 ## 5. 已废弃的做法（不要再引入）
 
-- **GitHub Actions / GHCR**：`.github/workflows` 已全部移除。检查在本地（`sub2api-local-ci`），构建在发布脚本里完成，不再产出 `ghcr.io/...` 镜像。
+- **GitHub Actions / GHCR**：本分支已移除 `.github/workflows`（`main` 上仍保留，见分支模型）。检查在本地（`sub2api-local-ci`），构建在发布脚本里完成，不再产出 `ghcr.io/...` 镜像。
 - **带第四段的版本号**（`0.2.9.57-plaza-minimax` 这种）：已废止，历史 tag 只作回滚点保留。
 - **Python 版 audit 例外校验**（`tools/check_pnpm_audit_exceptions.py`）：已 Node 化进 `sub2api-local-ci`，例外数据仍在 `.github/audit-exceptions.yml`。
 
