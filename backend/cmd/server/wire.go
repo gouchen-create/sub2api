@@ -28,7 +28,9 @@ type Application struct {
 	Server        *http.Server
 	PromptAudit   *securityaudit.PromptService
 	PluginManager *service.PluginManager
-	Cleanup       func()
+	// ParetoIndex 负责 AA 指数快照的每周同步。
+	ParetoIndex *service.ParetoIndexService
+	Cleanup     func()
 }
 
 func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {

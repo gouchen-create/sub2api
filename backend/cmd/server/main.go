@@ -168,6 +168,10 @@ func runMainServer() {
 		}
 	}
 
+	if app.ParetoIndex != nil {
+		app.ParetoIndex.StartWeeklySync(context.Background())
+	}
+
 	// 启动服务器
 	go func() {
 		if err := app.Server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

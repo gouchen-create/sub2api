@@ -50,6 +50,7 @@ func ProvideAdminHandlers(
 	affiliateHandler *admin.AffiliateHandler,
 	complianceHandler *admin.ComplianceHandler,
 	auditLogHandler *admin.AuditLogHandler,
+	paretoIndexHandler *admin.ParetoIndexHandler,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
 	ollamaCloudUsage *service.OllamaCloudUsageService,
 	opencodeGoUsage *service.OpenCodeGoUsageService,
@@ -99,6 +100,7 @@ func ProvideAdminHandlers(
 		Affiliate:              affiliateHandler,
 		Compliance:             complianceHandler,
 		AuditLog:               auditLogHandler,
+		ParetoIndex:            paretoIndexHandler,
 	}
 }
 
@@ -214,6 +216,7 @@ func ProvideHandlers(
 	asyncImageHandler *AsyncImageHandler,
 	batchImageHandler *BatchImageHandler,
 	providerPricingHandler *ProviderPricingHandler,
+	paretoIndexHandler *ParetoIndexHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
@@ -248,12 +251,16 @@ func ProvideHandlers(
 
 		// 智力检测的用户侧只读脱敏接口（管理员侧走 Admin.IntelligenceCheck）。
 		IntelligenceCheck: intelligenceCheckPublicHandler,
+
+		// 性价比曲线的 AA 快照（只读）。
+		ParetoIndex: paretoIndexHandler,
 	}
 }
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
 	NewProviderPricingHandler,
+	NewParetoIndexHandler,
 	// Top-level handlers
 	NewAuthHandler,
 	NewUserHandler,

@@ -51,6 +51,8 @@ type AdminHandlers struct {
 	Affiliate              *admin.AffiliateHandler
 	Compliance             *admin.ComplianceHandler
 	AuditLog               *admin.AuditLogHandler
+	// ParetoIndex 管性价比曲线用的 AA 指数数据源（密钥 / 手动同步 / 状态）。
+	ParetoIndex *admin.ParetoIndexHandler
 }
 
 // Handlers contains all HTTP handlers
@@ -84,6 +86,8 @@ type Handlers struct {
 	BatchImage       *BatchImageHandler
 	// ProviderPricing 对外公开的价格接口（无鉴权，挂在 /api/v1 之外）
 	ProviderPricing *ProviderPricingHandler
+	// ParetoIndex 把后台同步的 AA 快照发给性价比曲线页面。
+	ParetoIndex *ParetoIndexHandler
 }
 
 // BuildInfo contains build-time information

@@ -26,5 +26,7 @@ func RegisterModelPlazaRoutes(
 	plaza.Use(middleware.BackendModeUserGuard(settingService))
 	{
 		plaza.GET("", h.ModelPlaza.Get)
+		// 性价比曲线用的 AA 指数快照：与广场同一套鉴权（backend 模式下要求登录）。
+		plaza.GET("/pareto-index", h.ParetoIndex.Get)
 	}
 }

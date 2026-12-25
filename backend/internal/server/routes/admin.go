@@ -36,6 +36,14 @@ func RegisterAdminRoutes(
 		// 部署与运营合规确认
 		registerAdminComplianceRoutes(admin, h)
 
+		// 性价比曲线：AA 指数数据源（密钥 / 状态 / 手动同步）
+		pareto := admin.Group("/pareto")
+		{
+			pareto.GET("", h.Admin.ParetoIndex.GetSettings)
+			pareto.PUT("", h.Admin.ParetoIndex.UpdateSettings)
+			pareto.POST("/sync", h.Admin.ParetoIndex.SyncNow)
+		}
+
 		// 仪表盘
 		registerDashboardRoutes(admin, h)
 

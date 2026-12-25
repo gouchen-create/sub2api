@@ -252,14 +252,17 @@ import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ParetoScatterChart from '@/components/pareto/ParetoScatterChart.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
-import indexSnapshot from '@/constants/paretoIndex.json'
+import bundledIndex from '@/constants/paretoIndex.json'
+import { getParetoIndexSnapshot } from '@/api/pareto'
 import type { ParetoIndexSnapshot, ParetoMetric, ParetoPoint } from '@/lib/pareto/types'
 import { buildParetoPoints } from '@/lib/pareto/plaza'
 import { formatUsd, pointsPerDollar, xOf } from '@/lib/pareto/frontier'
 import { creatorColor } from '@/lib/pareto/colors'
 
 const { t, locale } = useI18n()
-const snapshot = indexSnapshot as ParetoIndexSnapshot
+
+// 默认用随代码发布的静态快照；后台同步过 AA 数据后，页面改用后台那份。
+const snapshot = ref<ParetoIndexSnapshot>(bundledIndex as ParetoIndexSnapshot)
 
 const loading = ref(true)
 const error = ref(false)
@@ -307,7 +310,7 @@ const levelOptions = computed(() => [
   { value: 'all' as const, label: t('pareto.level.all') }
 ])
 
-const built = computed(() => buildParetoPoints(response.value, snapshot))
+const built = computed(() => buildParetoPoints(response.value, snapshot.value))
 const allPoints = computed(() => built.value.points)
 const missingIndex = computed(() => built.value.missingIndex)
 const missingPrice = computed(() => built.value.missingPrice)
@@ -445,9 +448,21 @@ const chartLabels = computed(() => ({
   empty: t('pareto.state.empty')
 }))
 
+async function loadSnapshot() {
+  try {
+    const remote = await getParetoIndexSnapshot()
+    if (remote && Array.isArray(remote.families) && remote.families.length > 0) {
+      snapshot.value = remote
+    }
+  } catch {
+    // 后台还没配置 AA 密钥时接口可能不可用，继续用随包快照
+  }
+}
+
 async function load() {
   loading.value = true
   error.value = false
+  await loadSnapshot()
   try {
     response.value = await getModelPlaza()
   } catch {

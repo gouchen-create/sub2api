@@ -8895,6 +8895,10 @@
         <!-- Tab: 智力检测（鹈鹕测试） -->
         <!-- 上游 A6 账单配置：成本列的取数凭据。放系统设置里，因为它是「配一次就不动」
            的基础设施；放在使用记录页反而会被当成日常操作。 -->
+      <div v-show="activeTab === 'pareto'" class="space-y-6">
+        <ParetoIndexSettings />
+      </div>
+
       <div v-show="activeTab === 'upstreamCost'" class="space-y-6">
         <UpstreamCostSettingsPanel />
         <!-- 盈亏排除名单：内部人员收入不计入盈亏、成本照算。
@@ -9418,6 +9422,7 @@ import {
 import RegistrationEmailBlacklistEditor from "@/components/admin/settings/RegistrationEmailBlacklistEditor.vue";
 import OpenAIFastPolicyUserSelector from "@/views/admin/settings/OpenAIFastPolicyUserSelector.vue";
 import UpstreamCostSettingsPanel from "@/components/admin/usage/UpstreamCostSettingsPanel.vue";
+import ParetoIndexSettings from "@/components/admin/settings/ParetoIndexSettings.vue";
 import ProfitExclusionPanel from "@/components/admin/usage/ProfitExclusionPanel.vue";
 import { useClipboard } from "@/composables/useClipboard";
 import {
@@ -9481,7 +9486,8 @@ type SettingsTab =
   | "email"
   | "backup"
   | "intelligenceCheck"
-  | "upstreamCost";
+  | "upstreamCost"
+  | "pareto";
 const activeTab = ref<SettingsTab>("general");
 const settingsTabs = [
   { key: "general" as SettingsTab, icon: "home" as const },
@@ -9495,6 +9501,7 @@ const settingsTabs = [
   { key: "backup" as SettingsTab, icon: "database" as const },
   { key: "intelligenceCheck" as SettingsTab, icon: "beaker" as const },
   { key: "upstreamCost" as SettingsTab, icon: "cog" as const },
+  { key: "pareto" as SettingsTab, icon: "chart" as const },
 ];
 
 const settingsTabKeyboardActions = {
