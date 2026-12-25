@@ -10,6 +10,7 @@ export const UNKNOWN_CREATOR = '其他'
 interface PriceLike {
   input_price: number | null
   output_price: number | null
+  per_request_price?: number | null
 }
 
 /**
@@ -20,6 +21,9 @@ interface PriceLike {
  */
 export function tokenPricePerMillion(pricing: PriceLike | null | undefined): number | null {
   if (!pricing) return null
+  // 按次/按张计费的模型（生图、视频）即便带着 token 价，也不能和 chat 模型放在同一根价格轴上比。
+  const perRequest = pricing.per_request_price
+  if (typeof perRequest === 'number' && perRequest > 0) return null
   const input = pricing.input_price
   const output = pricing.output_price
   if (typeof input !== 'number' || typeof output !== 'number') return null
@@ -79,6 +83,13 @@ export function buildParetoPoints(
     const site = sitePrice.get(modelId)
     const official = officialPrice.get(modelId)
 
+    // 先判价格：按次计费（生图/视频）的模型本来就没有可比的价格轴，
+    // 把它们算进「缺指数」会误导用户以为补个指数就能画上去。
+    if (site === undefined && official === undefined) {
+      missingPrice.push(modelId)
+      continue
+    }
+
     if (!family || family.levels.length === 0) {
       missingIndex.push(modelId)
       continue
@@ -86,11 +97,6 @@ export function buildParetoPoints(
 
     // 平台只卖一个价，没有 AA 的「思考等级 → 不同价格」，所以取该模型的最高分那一档。
     const top = family.levels.reduce((best, level) => (level.index > best.index ? level : best))
-
-    if (site === undefined && official === undefined) {
-      missingPrice.push(modelId)
-      continue
-    }
 
     const base = {
       modelId,

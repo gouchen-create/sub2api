@@ -139,6 +139,10 @@
 
         <footer class="mt-5 space-y-2 text-[11px] leading-relaxed text-gray-500 dark:text-dark-400">
           <p>{{ t('pareto.note.source') }}</p>
+          <p v-if="missingPrice.length">
+            {{ t('pareto.note.missingPrice', { count: missingPrice.length }) }}
+            <span class="break-words text-gray-400 dark:text-dark-500">（{{ missingPrice.join('、') }}）</span>
+          </p>
           <p v-if="missingIndex.length">
             {{ t('pareto.note.missingIndex', { count: missingIndex.length }) }}
             <button type="button" class="ml-1 text-primary-600 hover:text-primary-700 dark:text-primary-400" @click="showMissing = !showMissing">
@@ -192,6 +196,7 @@ onMounted(() => {
 const built = computed(() => buildParetoPoints(response.value, snapshot))
 const allPoints = computed(() => built.value.points)
 const missingIndex = computed(() => built.value.missingIndex)
+const missingPrice = computed(() => built.value.missingPrice)
 
 const creators = computed(() => [...new Set(allPoints.value.map((point) => point.creator))])
 

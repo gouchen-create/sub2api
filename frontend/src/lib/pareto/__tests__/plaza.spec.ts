@@ -37,6 +37,13 @@ describe('tokenPricePerMillion', () => {
     expect(tokenPricePerMillion(null)).toBeNull()
     expect(tokenPricePerMillion({ input_price: 0, output_price: 0 })).toBeNull()
   })
+
+  it('按次计费的生图模型即使带 token 价也不算可比价格', () => {
+    // 线上真实形状：gpt-image-2 的 pricing.input_price=5e-6、output_price=0、per_request_price=0.149
+    expect(
+      tokenPricePerMillion({ input_price: 5e-6, output_price: 0, per_request_price: 0.1490313 })
+    ).toBeNull()
+  })
 })
 
 describe('buildParetoPoints', () => {
@@ -120,6 +127,26 @@ describe('buildParetoPoints', () => {
     const out = buildParetoPoints(imageOnly, snapshot)
     expect(out.points).toEqual([])
     expect(out.missingPrice).toEqual(['gpt-6-sol'])
+  })
+
+  it('按次计费又没有指数的模型算 missingPrice，不算缺指数', () => {
+    const imageOnly = response([
+      {
+        ...(base.groups[0] as ModelPlazaResponse['groups'][number]),
+        models: [
+          {
+            name: 'gpt-image-9',
+            platform: 'openai',
+            pricing: { input_price: 5e-6, output_price: 0, per_request_price: 0.149 },
+            official_pricing: { input_price: 5e-6, output_price: null },
+            rate_multiplier: 0.03
+          }
+        ]
+      }
+    ]) as unknown as ModelPlazaResponse
+    const out = buildParetoPoints(imageOnly, snapshot)
+    expect(out.missingIndex).toEqual([])
+    expect(out.missingPrice).toEqual(['gpt-image-9'])
   })
 
   it('响应为空时不抛错', () => {

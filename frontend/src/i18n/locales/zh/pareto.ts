@@ -40,6 +40,7 @@ export default {
     },
     note: {
       source: '价格取平台模型广场的实收价（已含分组/专属倍率），官方价取 LiteLLM 目录价，智力指数取 Artificial Analysis 快照。',
+      missingPrice: '{count} 个模型按次计费（生图/视频），没有可比的价格轴，未画入曲线',
       missingIndex: '{count} 个在售模型还没有智力指数，未画入曲线',
       missingList: '查看名单'
     }

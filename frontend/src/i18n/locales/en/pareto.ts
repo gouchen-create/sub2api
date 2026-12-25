@@ -40,6 +40,7 @@ export default {
     },
     note: {
       source: 'Prices come from the model plaza (already includes group rates); official prices come from the LiteLLM catalogue; intelligence index comes from the Artificial Analysis snapshot.',
+      missingPrice: '{count} models are billed per request (image/video) and have no comparable price axis',
       missingIndex: '{count} models on sale have no intelligence index yet',
       missingList: 'Show list'
     }
