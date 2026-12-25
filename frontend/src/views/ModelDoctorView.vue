@@ -68,12 +68,14 @@
                 <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ decisionLabel }}</p>
               </div>
               <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-dark-700">
-                <p class="text-[11px] text-gray-400 dark:text-dark-500">{{ t('modelDoctor.fingerprint.prediction', { model: fingerprint.prediction_name || fingerprint.prediction || '-' }) }}</p>
-                <p class="mt-0.5 text-sm text-gray-900 dark:text-white">{{ fingerprint.family_prediction_name || fingerprint.family_prediction || '-' }}</p>
+                <p class="text-[11px] text-gray-400 dark:text-dark-500">{{ t('modelDoctor.fingerprint.predictionLabel') }}</p>
+                <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ fingerprint.prediction_name || fingerprint.prediction || '-' }}</p>
+                <p class="text-[11px] text-gray-500 dark:text-dark-400">{{ t('modelDoctor.fingerprint.family', { family: fingerprint.family_prediction_name || fingerprint.family_prediction || '-' }) }}</p>
               </div>
               <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-dark-700">
-                <p class="text-[11px] text-gray-400 dark:text-dark-500">{{ t('modelDoctor.fingerprint.probability', { value: probabilityText }) }}</p>
-                <p class="mt-0.5 text-sm text-gray-900 dark:text-white">{{ fingerprint.probability_status || '-' }}</p>
+                <p class="text-[11px] text-gray-400 dark:text-dark-500">{{ t('modelDoctor.fingerprint.probabilityLabel') }}</p>
+                <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ probabilityText }}%</p>
+                <p class="text-[11px] text-gray-500 dark:text-dark-400">{{ fingerprint.probability_status || '-' }}</p>
               </div>
             </div>
 
