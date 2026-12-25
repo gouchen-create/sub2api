@@ -679,6 +679,7 @@ export default {
     loadFailed: '加载模型广场失败',
     noSearchResult: '没有匹配的模型',
     anonymousHint: '登录后可查看你的专属分组与专属倍率',
+    paretoEntry: '看性价比曲线',
     filters: {
       platformLabel: '平台',
       groupLabel: '分组',

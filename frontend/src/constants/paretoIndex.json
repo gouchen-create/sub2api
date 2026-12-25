@@ -1,0 +1,562 @@
+{
+  "source": "artificial-analysis",
+  "indexVersion": 5,
+  "fetchedAt": "2026-12-14T12:18:04.988Z",
+  "note": "AI 模型智力指数快照（Artificial Analysis Intelligence Index），按模型 id 对齐平台在售模型；新模型需人工补 index",
+  "families": [
+    {
+      "id": "claude-fable-5-2",
+      "name": "Claude Fable 5.2",
+      "creator": "Anthropic",
+      "levels": [
+        {
+          "level": "low",
+          "index": 54
+        },
+        {
+          "level": "medium",
+          "index": 56
+        },
+        {
+          "level": "high",
+          "index": 62
+        },
+        {
+          "level": "xhigh",
+          "index": 62
+        },
+        {
+          "level": "max",
+          "index": 65
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "name": "GPT-6.3 Astra",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "persistent",
+          "index": 63
+        },
+        {
+          "level": "low",
+          "index": 43
+        },
+        {
+          "level": "medium",
+          "index": 57
+        },
+        {
+          "level": "high",
+          "index": 61
+        },
+        {
+          "level": "xhigh",
+          "index": 62
+        },
+        {
+          "level": "max",
+          "index": 64
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "creator": "Google",
+      "levels": [
+        {
+          "level": "low",
+          "index": 44
+        },
+        {
+          "level": "medium",
+          "index": 55
+        },
+        {
+          "level": "high",
+          "index": 60
+        },
+        {
+          "level": "xhigh",
+          "index": 62
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "name": "GPT-6.2 Astra",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "low",
+          "index": 46
+        },
+        {
+          "level": "medium",
+          "index": 57
+        },
+        {
+          "level": "high",
+          "index": 60
+        },
+        {
+          "level": "xhigh",
+          "index": 62
+        },
+        {
+          "level": "max",
+          "index": 62
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "creator": "Google",
+      "levels": [
+        {
+          "level": "low",
+          "index": 54
+        },
+        {
+          "level": "medium",
+          "index": 58
+        },
+        {
+          "level": "high",
+          "index": 60
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-5-5",
+      "name": "Claude Opus 5.5",
+      "creator": "Anthropic",
+      "levels": [
+        {
+          "level": "low",
+          "index": 35
+        },
+        {
+          "level": "medium",
+          "index": 48
+        },
+        {
+          "level": "high",
+          "index": 52
+        },
+        {
+          "level": "xhigh",
+          "index": 58
+        },
+        {
+          "level": "max",
+          "index": 59
+        }
+      ]
+    },
+    {
+      "id": "gpt-6-astra",
+      "name": "GPT-6 Astra",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "low",
+          "index": 43
+        },
+        {
+          "level": "medium",
+          "index": 52
+        },
+        {
+          "level": "high",
+          "index": 55
+        },
+        {
+          "level": "xhigh",
+          "index": 55
+        },
+        {
+          "level": "max",
+          "index": 57
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "name": "GPT-6.2 Sol",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "low",
+          "index": 41
+        },
+        {
+          "level": "medium",
+          "index": 52
+        },
+        {
+          "level": "high",
+          "index": 55
+        },
+        {
+          "level": "xhigh",
+          "index": 56
+        },
+        {
+          "level": "max",
+          "index": 57
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "creator": "Anthropic",
+      "levels": [
+        {
+          "level": "low",
+          "index": 26
+        },
+        {
+          "level": "medium",
+          "index": 31
+        },
+        {
+          "level": "high",
+          "index": 41
+        },
+        {
+          "level": "xhigh",
+          "index": 50
+        },
+        {
+          "level": "max",
+          "index": 55
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "name": "GPT-6.1 Sol",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "low",
+          "index": 35
+        },
+        {
+          "level": "medium",
+          "index": 46
+        },
+        {
+          "level": "high",
+          "index": 50
+        },
+        {
+          "level": "xhigh",
+          "index": 52
+        },
+        {
+          "level": "max",
+          "index": 55
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "creator": "Google",
+      "levels": [
+        {
+          "level": "low",
+          "index": 27
+        },
+        {
+          "level": "medium",
+          "index": 41
+        },
+        {
+          "level": "high",
+          "index": 51
+        },
+        {
+          "level": "xhigh",
+          "index": 54
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "name": "GPT-6.1 Terra",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "non-reasoning",
+          "index": 30
+        },
+        {
+          "level": "low",
+          "index": 29
+        },
+        {
+          "level": "medium",
+          "index": 38
+        },
+        {
+          "level": "high",
+          "index": 43
+        },
+        {
+          "level": "xhigh",
+          "index": 45
+        },
+        {
+          "level": "max",
+          "index": 51
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-argon",
+      "name": "Gemini 4 Argon",
+      "creator": "Google",
+      "levels": [
+        {
+          "level": "medium",
+          "index": 48
+        },
+        {
+          "level": "high",
+          "index": 51
+        }
+      ]
+    },
+    {
+      "id": "claude-fable-5-1",
+      "name": "Claude Fable 5.1",
+      "creator": "Anthropic",
+      "levels": [
+        {
+          "level": "low",
+          "index": 39
+        },
+        {
+          "level": "medium",
+          "index": 43
+        },
+        {
+          "level": "high",
+          "index": 47
+        },
+        {
+          "level": "xhigh",
+          "index": 50
+        },
+        {
+          "level": "max",
+          "index": 49
+        }
+      ]
+    },
+    {
+      "id": "gpt-6-sol",
+      "name": "GPT-6 Sol",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "max",
+          "index": 44
+        }
+      ]
+    },
+    {
+      "id": "qwen4-max",
+      "name": "Qwen4 Max",
+      "creator": "Alibaba",
+      "levels": [
+        {
+          "level": "default",
+          "index": 43
+        }
+      ]
+    },
+    {
+      "id": "glm-5.4",
+      "name": "GLM-5.4",
+      "creator": "Z AI",
+      "levels": [
+        {
+          "level": "low",
+          "index": 31
+        },
+        {
+          "level": "high",
+          "index": 36
+        },
+        {
+          "level": "max",
+          "index": 42
+        }
+      ]
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "name": "Claude Haiku 5.5",
+      "creator": "Anthropic",
+      "levels": [
+        {
+          "level": "low",
+          "index": 19
+        },
+        {
+          "level": "medium",
+          "index": 25
+        },
+        {
+          "level": "high",
+          "index": 30
+        },
+        {
+          "level": "xhigh",
+          "index": 35
+        },
+        {
+          "level": "max",
+          "index": 37
+        }
+      ]
+    },
+    {
+      "id": "grok-4.7",
+      "name": "Grok 4.7",
+      "creator": "SpaceXAI",
+      "levels": [
+        {
+          "level": "low",
+          "index": 31
+        },
+        {
+          "level": "high",
+          "index": 35
+        },
+        {
+          "level": "xhigh",
+          "index": 35
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-max",
+      "name": "Qwen3.8 Max",
+      "creator": "Alibaba",
+      "levels": [
+        {
+          "level": "0902",
+          "index": 34
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "name": "DeepSeek V4.1 Flash 1017",
+      "creator": "DeepSeek",
+      "levels": [
+        {
+          "level": "non-reasoning",
+          "index": 19
+        },
+        {
+          "level": "high",
+          "index": 29
+        },
+        {
+          "level": "max",
+          "index": 32
+        }
+      ]
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "name": "GPT-5.6 Terra",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "max",
+          "index": 32
+        }
+      ]
+    },
+    {
+      "id": "glm-5.3",
+      "name": "GLM-5.3",
+      "creator": "Z AI",
+      "levels": [
+        {
+          "level": "low",
+          "index": 23
+        },
+        {
+          "level": "max",
+          "index": 32
+        }
+      ]
+    },
+    {
+      "id": "glm-5.3-flash",
+      "name": "GLM-5.3-Flash",
+      "creator": "Z AI",
+      "levels": [
+        {
+          "level": "max",
+          "index": 28
+        }
+      ]
+    },
+    {
+      "id": "gpt-6-luna",
+      "name": "GPT-6 Luna",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "non-reasoning",
+          "index": 9
+        },
+        {
+          "level": "low",
+          "index": 10
+        },
+        {
+          "level": "medium",
+          "index": 18
+        },
+        {
+          "level": "high",
+          "index": 21
+        },
+        {
+          "level": "xhigh",
+          "index": 23
+        },
+        {
+          "level": "max",
+          "index": 28
+        }
+      ]
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "name": "GPT-5.6 Luna",
+      "creator": "OpenAI",
+      "levels": [
+        {
+          "level": "max",
+          "index": 24
+        }
+      ]
+    }
+  ]
+}

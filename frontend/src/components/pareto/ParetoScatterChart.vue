@@ -1,0 +1,439 @@
+<!--
+  帕累托散点图：横轴价格（对数），纵轴智力分。
+
+  移植自本地 ai-pareto 项目的 ParetoChart.vue，做了三处适配：
+  1. 色板/文字色跟随平台深浅色（darkMode: 'class'），不再写死浅色；
+  2. 只保留「价格 vs 智力」一种口径，去掉了单任务成本那一套；
+  3. 所有面向用户的文案来自 props.labels，由页面注入 i18n 文案。
+-->
+<template>
+  <div ref="wrap" class="relative w-full" :style="{ height: height + 'px' }">
+    <Scatter ref="chartRef" :data="chartData" :options="chartOptions" :plugins="chartPlugins" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  Chart as ChartJS,
+  LinearScale,
+  LogarithmicScale,
+  LineController,
+  LineElement,
+  PointElement,
+  ScatterController,
+  Tooltip,
+  type ActiveElement,
+  type Chart,
+  type ChartData,
+  type ChartOptions,
+  type Plugin,
+  type TooltipItem
+} from 'chart.js'
+import { Scatter } from 'vue-chartjs'
+import { computeFrontier, formatUsd } from '@/lib/pareto/frontier'
+import type { ParetoPoint } from '@/lib/pareto/types'
+import { creatorColor } from '@/lib/pareto/colors'
+
+ChartJS.register(
+  LinearScale,
+  LogarithmicScale,
+  PointElement,
+  LineElement,
+  LineController,
+  ScatterController,
+  Tooltip
+)
+
+const props = defineProps<{
+  points: ParetoPoint[]
+  /** 悬停/固定高亮的模型 id（同族两套点一起亮） */
+  highlightModel?: string | null
+  height?: number
+  labels: {
+    index: string
+    price: string
+    official: string
+    site: string
+    group: string
+    empty: string
+  }
+}>()
+
+const emit = defineEmits<{ (e: 'hover-model', modelId: string | null): void }>()
+
+const wrap = ref<HTMLElement | null>(null)
+const chartRef = ref<{ chart?: Chart<'scatter'> } | null>(null)
+const width = ref(1200)
+let observer: ResizeObserver | null = null
+let themeObserver: MutationObserver | null = null
+const isDark = ref(false)
+
+function syncTheme() {
+  isDark.value = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+}
+
+onMounted(() => {
+  syncTheme()
+  themeObserver = new MutationObserver(syncTheme)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+
+  if (wrap.value) {
+    observer = new ResizeObserver((entries) => {
+      width.value = entries[0]?.contentRect.width ?? width.value
+    })
+    observer.observe(wrap.value)
+  }
+  // 首帧容器可能还没量到宽度，chart.js 会画出一张空白画布。
+  requestAnimationFrame(() => requestAnimationFrame(() => chartRef.value?.chart?.resize()))
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  observer = null
+  themeObserver?.disconnect()
+  themeObserver = null
+})
+
+const colors = computed(() => ({
+  text: isDark.value ? '#cbd5e1' : '#4b5563',
+  strong: isDark.value ? '#f8fafc' : '#111827',
+  grid: isDark.value ? 'rgba(148,163,184,0.22)' : 'rgba(107,114,128,0.22)',
+  quadrantCheap: isDark.value ? 'rgba(20,184,166,0.12)' : 'rgba(151,214,178,0.30)',
+  quadrantBad: isDark.value ? 'rgba(148,163,184,0.08)' : 'rgba(148,163,184,0.13)',
+  familyLine: isDark.value ? 'rgba(226,232,240,0.20)' : 'rgba(17,24,39,0.16)',
+  familyLineActive: isDark.value ? 'rgba(45,212,191,0.85)' : 'rgba(17,24,39,0.75)',
+  frontierOfficial: isDark.value ? 'rgba(203,213,225,0.9)' : 'rgba(55,65,81,0.85)',
+  frontierSite: '#14b8a6'
+}))
+
+const yMax = computed(() => {
+  const max = props.points.reduce((best, point) => Math.max(best, point.index), 0)
+  return Math.max(70, Math.ceil(max / 10) * 10)
+})
+const ySplit = computed(() => yMax.value / 2)
+
+const officialPoints = computed(() => props.points.filter((point) => !point.isSite))
+const sitePoints = computed(() => props.points.filter((point) => point.isSite))
+
+const officialFrontier = computed(() => computeFrontier(officialPoints.value))
+const siteFrontier = computed(() => computeFrontier(sitePoints.value))
+
+const creators = computed(() => [...new Set(props.points.map((point) => point.creator))])
+
+const hoveredModel = computed(() => props.highlightModel ?? null)
+
+/** 一个数据集 = 某厂商的官方点 或 某厂商的本站点。 */
+const series = computed(() => {
+  const list: Array<{ creator: string; rows: ParetoPoint[]; isSite: boolean }> = []
+  for (const creator of creators.value) {
+    const rows = officialPoints.value.filter((point) => point.creator === creator)
+    if (rows.length) list.push({ creator, rows, isSite: false })
+  }
+  for (const creator of creators.value) {
+    const rows = sitePoints.value.filter((point) => point.creator === creator)
+    if (rows.length) list.push({ creator, rows, isSite: true })
+  }
+  return list
+})
+
+/** 同一模型的两套点连一条竖线，直观看出「换成我们便宜多少」。 */
+const pairs = computed(() => {
+  const byModel = new Map<string, { official?: ParetoPoint; site?: ParetoPoint }>()
+  for (const point of props.points) {
+    const entry = byModel.get(point.modelId) ?? {}
+    if (point.isSite) entry.site = point
+    else entry.official = point
+    byModel.set(point.modelId, entry)
+  }
+  return [...byModel.entries()]
+    .map(([modelId, entry]) => ({ modelId, ...entry }))
+    .filter((entry): entry is { modelId: string; official: ParetoPoint; site: ParetoPoint } =>
+      Boolean(entry.official && entry.site)
+    )
+})
+
+function geometricMean(values: number[]): number | null {
+  const usable = values.filter((value) => value > 0)
+  if (!usable.length) return null
+  const meanLog = usable.reduce((sum, value) => sum + Math.log(value), 0) / usable.length
+  return Math.exp(meanLog)
+}
+
+const splitPrice = computed(() => {
+  const officialMean = geometricMean(officialPoints.value.map((point) => point.price))
+  const siteMean = geometricMean(sitePoints.value.map((point) => point.price))
+  return officialMean ?? siteMean ?? null
+})
+
+const bounds = computed(() => {
+  const values = props.points.map((point) => point.price).filter((value) => value > 0)
+  if (!values.length) return { min: 0.01, max: 10 }
+  return { min: Math.min(...values) * 0.15, max: Math.max(...values) * 1.6 }
+})
+
+/** 对数刻度：每个数量级取 1/2/3/5/7，再按画布宽度抽稀。 */
+const ticks = computed(() => {
+  const { min, max } = bounds.value
+  const values: number[] = []
+  for (let exponent = Math.floor(Math.log10(min)); exponent <= Math.ceil(Math.log10(max)); exponent += 1) {
+    for (const mantissa of [1, 2, 3, 5, 7]) {
+      const value = Number((mantissa * 10 ** exponent).toPrecision(2))
+      if (value >= min && value <= max) values.push(value)
+    }
+  }
+  const unique = [...new Set(values)].sort((a, b) => a - b)
+  const limit = width.value < 520 ? 6 : width.value < 1000 ? 14 : 24
+  if (unique.length <= limit) return unique
+  const step = Math.ceil(unique.length / limit)
+  return unique.filter((_, index) => index % step === 0 || index === unique.length - 1)
+})
+
+const chartData = computed<ChartData<'scatter'>>({
+  get() {
+    const datasets: ChartData<'scatter'>['datasets'] = series.value.map((group) => {
+      const base = creatorColor(group.creator, isDark.value)
+      const active = hoveredModel.value
+      return {
+        label: (group.isSite ? 'site::' : 'official::') + group.creator,
+        data: group.rows.map((point) => ({ x: point.price, y: point.index })),
+        showLine: false,
+        pointStyle: group.isSite ? ('rectRot' as const) : ('circle' as const),
+        pointRadius: (ctx) => {
+          const row = group.rows[ctx.dataIndex]
+          if (active) return row?.modelId === active ? 7 : 4
+          return 5.5
+        },
+        pointHoverRadius: 8,
+        pointHitRadius: 14,
+        pointBackgroundColor: (ctx) => {
+          const row = group.rows[ctx.dataIndex]
+          if (active && row?.modelId !== active) return withAlpha(base, 0.2)
+          return base
+        },
+        pointBorderColor: isDark.value ? '#0f172a' : '#ffffff',
+        pointBorderWidth: 1.2
+      }
+    })
+    return { datasets }
+  },
+  set() {
+    /* 数据由 props 推导，不接受外部写入 */
+  }
+})
+
+function withAlpha(hex: string, alpha: number): string {
+  const value = hex.replace('#', '')
+  const r = parseInt(value.slice(0, 2), 16)
+  const g = parseInt(value.slice(2, 4), 16)
+  const b = parseInt(value.slice(4, 6), 16)
+  return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')'
+}
+
+const metaByDataset = computed(() => series.value.map((group) => group.rows))
+
+/** 四象限：竖线取两套点的几何均价，横线取纵轴一半。 */
+const quadrantPlugin: Plugin<'scatter'> = {
+  id: 'paretoQuadrant',
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea, scales } = chart
+    const cut = splitPrice.value
+    if (!cut) return
+    const splitX = Math.min(Math.max(scales.x.getPixelForValue(cut), chartArea.left), chartArea.right)
+    const splitY = Math.min(Math.max(scales.y.getPixelForValue(ySplit.value), chartArea.top), chartArea.bottom)
+
+    ctx.save()
+    ctx.fillStyle = colors.value.quadrantCheap
+    ctx.fillRect(chartArea.left, chartArea.top, splitX - chartArea.left, splitY - chartArea.top)
+    ctx.fillStyle = colors.value.quadrantBad
+    ctx.fillRect(splitX, splitY, chartArea.right - splitX, chartArea.bottom - splitY)
+
+    ctx.strokeStyle = colors.value.grid
+    ctx.lineWidth = 1
+    ctx.setLineDash([3, 3])
+    ctx.beginPath()
+    ctx.moveTo(chartArea.left, splitY)
+    ctx.lineTo(chartArea.right, splitY)
+    ctx.stroke()
+
+    ctx.strokeStyle = colors.value.frontierOfficial
+    ctx.lineWidth = 1.3
+    ctx.setLineDash([])
+    ctx.beginPath()
+    ctx.moveTo(splitX, chartArea.top)
+    ctx.lineTo(splitX, chartArea.bottom)
+    ctx.stroke()
+    ctx.restore()
+  }
+}
+
+/** 官方价 ↔ 本站价的竖线：同分不同价，一眼看出差距。 */
+const pairPlugin: Plugin<'scatter'> = {
+  id: 'paretoPairs',
+  beforeDatasetsDraw(chart) {
+    const { ctx } = chart
+    ctx.save()
+    for (const pair of pairs.value) {
+      const active = !hoveredModel.value || pair.modelId === hoveredModel.value
+      ctx.strokeStyle = active && hoveredModel.value ? colors.value.familyLineActive : colors.value.familyLine
+      ctx.lineWidth = active && hoveredModel.value ? 1.6 : 1
+      ctx.setLineDash([4, 3])
+      ctx.beginPath()
+      ctx.moveTo(chart.scales.x.getPixelForValue(pair.official.price), chart.scales.y.getPixelForValue(pair.official.index))
+      ctx.lineTo(chart.scales.x.getPixelForValue(pair.site.price), chart.scales.y.getPixelForValue(pair.site.index))
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+}
+
+/** 两条阶梯前沿。 */
+const frontierPlugin: Plugin<'scatter'> = {
+  id: 'paretoFrontier',
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea } = chart
+    const drawPath = (points: ParetoPoint[], color: string) => {
+      if (points.length < 2) return
+      ctx.beginPath()
+      ctx.strokeStyle = color
+      ctx.lineWidth = 1.8
+      ctx.setLineDash([5, 4])
+      points.forEach((point, index) => {
+        const px = chart.scales.x.getPixelForValue(point.price)
+        const py = chart.scales.y.getPixelForValue(point.index)
+        if (index > 0) ctx.lineTo(px, chart.scales.y.getPixelForValue(points[index - 1]!.index))
+        else ctx.moveTo(px, py)
+        ctx.lineTo(px, py)
+      })
+      ctx.stroke()
+      ctx.setLineDash([])
+      void chartArea
+    }
+    drawPath(officialFrontier.value, colors.value.frontierOfficial)
+    drawPath(siteFrontier.value, colors.value.frontierSite)
+  }
+}
+
+/** 标签：二维避让，放不下就不画（避免 41 个点糊成一团）。 */
+const labelPlugin: Plugin<'scatter'> = {
+  id: 'paretoLabels',
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart
+    ctx.save()
+    const placed: Array<{ x1: number; y1: number; x2: number; y2: number }> = []
+    const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
+      placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
+
+    const rows = props.points
+      .filter((point) => point.isTopLevel)
+      .sort((a, b) => b.index - a.index)
+
+    for (const point of rows) {
+      if (hoveredModel.value && point.modelId !== hoveredModel.value) continue
+      const px = chart.scales.x.getPixelForValue(point.price)
+      const py = chart.scales.y.getPixelForValue(point.index)
+      const fontSize = rows.length > 32 ? 9 : 10
+      ctx.font = fontSize + 'px Inter, "PingFang SC", "Microsoft YaHei", sans-serif'
+      const text = point.modelName
+      const width = ctx.measureText(text).width
+      const candidates = point.isSite
+        ? [{ dx: -width - 8, dy: 0, align: 'left' as const }, { dx: -width - 8, dy: -13, align: 'left' as const }]
+        : [{ dx: 8, dy: 0, align: 'left' as const }, { dx: 8, dy: -13, align: 'left' as const }]
+
+      for (const candidate of candidates) {
+        const rect = {
+          x1: px + candidate.dx - 2,
+          y1: py + candidate.dy - fontSize,
+          x2: px + candidate.dx + width + 2,
+          y2: py + candidate.dy + 3
+        }
+        if (rect.x1 < chart.chartArea.left || rect.x2 > chart.chartArea.right) continue
+        if (overlaps(rect)) continue
+        placed.push(rect)
+        ctx.fillStyle = colors.value.text
+        ctx.textBaseline = 'middle'
+        ctx.textAlign = candidate.align
+        ctx.fillText(text, px + candidate.dx, py + candidate.dy)
+        break
+      }
+    }
+    ctx.restore()
+  }
+}
+
+const chartPlugins: Plugin<'scatter'>[] = [quadrantPlugin, pairPlugin, frontierPlugin, labelPlugin]
+
+const chartOptions = computed<ChartOptions<'scatter'>>(() => {
+  const { min, max } = bounds.value
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    parsing: false,
+    normalized: true,
+    layout: { padding: { top: 8, right: 12, bottom: 4, left: 4 } },
+    scales: {
+      x: {
+        type: 'logarithmic',
+        min,
+        max,
+        grid: { color: colors.value.grid, drawTicks: false },
+        border: { display: false },
+        ticks: {
+          color: colors.value.text,
+          autoSkip: false,
+          font: { size: 10 },
+          callback: (value) => (ticks.value.includes(Number(value)) ? formatUsd(Number(value)) : '')
+        },
+        title: { display: true, text: props.labels.price, color: colors.value.text, font: { size: 10 } }
+      },
+      y: {
+        min: 0,
+        max: yMax.value,
+        grid: { color: colors.value.grid, drawTicks: false },
+        border: { display: false },
+        ticks: { color: colors.value.text, stepSize: 10, font: { size: 10 } },
+        title: { display: true, text: props.labels.index, color: colors.value.text, font: { size: 10 } }
+      }
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        enabled: true,
+        displayColors: false,
+        backgroundColor: isDark.value ? 'rgba(15,23,42,0.95)' : 'rgba(17,24,39,0.92)',
+        titleFont: { size: 11 },
+        bodyFont: { size: 11 },
+        padding: 8,
+        callbacks: {
+          title: (items: TooltipItem<'scatter'>[]) => {
+            const index = items[0]?.datasetIndex ?? 0
+            const row = metaByDataset.value[index]?.[items[0]?.dataIndex ?? 0]
+            return row ? row.modelName : ''
+          },
+          label: (item: TooltipItem<'scatter'>) => {
+            const row = metaByDataset.value[item.datasetIndex]?.[item.dataIndex]
+            if (!row) return ''
+            const lines = [
+              props.labels.index + ': ' + row.index,
+              props.labels.price + ': ' + formatUsd(row.price),
+              (row.isSite ? props.labels.site : props.labels.official) +
+                (row.groupName ? ' · ' + props.labels.group + ': ' + row.groupName : '')
+            ]
+            return lines
+          }
+        }
+      }
+    },
+    onHover: (_event, elements: ActiveElement[]) => {
+      const first = elements[0]
+      if (!first) {
+        emit('hover-model', null)
+        return
+      }
+      const row = metaByDataset.value[first.datasetIndex]?.[first.index]
+      emit('hover-model', row ? row.modelId : null)
+    }
+  }
+})
+</script>

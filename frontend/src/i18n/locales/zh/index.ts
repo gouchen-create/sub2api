@@ -8,6 +8,7 @@ import batchImage from './batchImage'
 import aiImage from './aiImage'
 import admin from './admin'
 import misc from './misc'
+import pareto from './pareto'
 
 export default {
   adminAccessKeys,
@@ -20,4 +21,5 @@ export default {
   ...aiImage,
   admin,
   ...misc,
+  ...pareto,
 }

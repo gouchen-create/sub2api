@@ -185,6 +185,17 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'modelPlaza.title'
     }
   },
+  {
+    // 模型广场的「性价比曲线」子页：数据与广场同源（/model-plaza），不额外开后端接口。
+    path: '/model-plaza/pareto',
+    name: 'ModelPlazaPareto',
+    component: () => import('@/views/ParetoView.vue'),
+    meta: {
+      requiresAuth: false,
+      title: 'Price vs Intelligence',
+      titleKey: 'pareto.title'
+    }
+  },
 
   // ==================== User Routes ====================
   {

@@ -6,6 +6,17 @@
       <p class="mt-1.5 text-sm text-gray-500 dark:text-dark-400">{{ t('modelPlaza.description') }}</p>
     </div>
 
+    <!-- 性价比曲线入口(独立/内嵌两种形态都显示) -->
+    <div class="flex flex-wrap items-center gap-2">
+      <RouterLink
+        to="/model-plaza/pareto"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300 dark:hover:bg-primary-500/20"
+      >
+        <Icon name="chartBar" size="xs" class="h-3.5 w-3.5" />
+        {{ t('modelPlaza.paretoEntry') }}
+      </RouterLink>
+    </div>
+
     <!-- 全局价格说明(管理员配置,Markdown) -->
     <div
       v-if="descriptionHtml"

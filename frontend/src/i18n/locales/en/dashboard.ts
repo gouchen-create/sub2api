@@ -674,6 +674,7 @@ export default {
     loadFailed: 'Failed to load model plaza',
     noSearchResult: 'No matching models',
     anonymousHint: 'Sign in to see your exclusive groups and personal rates',
+    paretoEntry: 'Price vs intelligence',
     filters: {
       platformLabel: 'Platform',
       groupLabel: 'Group',
