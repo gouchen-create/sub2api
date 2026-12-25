@@ -255,6 +255,40 @@ const quadrantPlugin: Plugin<'scatter'> = {
   }
 }
 
+/** 同一模型、同一系列（官方或本站）的各等级之间连一条浅色实线。 */
+const familyLinePlugin: Plugin<'scatter'> = {
+  id: 'paretoFamilyLines',
+  beforeDatasetsDraw(chart) {
+    const grouped = new Map<string, ParetoPoint[]>()
+    for (const point of props.points) {
+      const key = point.modelId + (point.isSite ? '::site' : '::official')
+      const list = grouped.get(key) ?? []
+      list.push(point)
+      grouped.set(key, list)
+    }
+
+    const { ctx } = chart
+    ctx.save()
+    for (const rows of grouped.values()) {
+      if (rows.length < 2) continue
+      const sorted = [...rows].sort((a, b) => xOf(a, props.metric) - xOf(b, props.metric))
+      const active = hoveredModel.value !== null && sorted[0]!.modelId === hoveredModel.value
+      ctx.strokeStyle = active ? colors.value.familyLineActive : colors.value.familyLine
+      ctx.lineWidth = active ? 1.4 : 0.9
+      ctx.setLineDash([])
+      ctx.beginPath()
+      sorted.forEach((point, index) => {
+        const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
+        const py = chart.scales.y.getPixelForValue(point.index)
+        if (index === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      })
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+}
+
 /** 两条阶梯前沿。 */
 const frontierPlugin: Plugin<'scatter'> = {
   id: 'paretoFrontier',
@@ -267,7 +301,7 @@ const frontierPlugin: Plugin<'scatter'> = {
       for (const point of raw) {
         const price = xOf(point, props.metric)
         const last = points[points.length - 1]
-        if (last && Math.abs(price - xOf(last, props.metric)) / xOf(last, props.metric) < 0.03) {
+        if (last && Math.abs(price - xOf(last, props.metric)) / xOf(last, props.metric) < 0.08) {
           if (point.index > last.index) points[points.length - 1] = point
           continue
         }
@@ -314,40 +348,53 @@ const labelPlugin: Plugin<'scatter'> = {
     const overlaps = (rect: { x1: number; y1: number; x2: number; y2: number }) =>
       hitsDot(rect) || placed.some((other) => !(rect.x2 < other.x1 || rect.x1 > other.x2 || rect.y2 < other.y1 || rect.y1 > other.y2))
 
-    // 只标「有意义」的点：最高等级 + 两条前沿上的点。全标会糊成一片，读不出东西。
-    const frontierIds = new Set(
-      [...officialFrontier.value, ...siteFrontier.value].map((point) => point.id)
-    )
-    const rows = [...props.points]
-      .filter((point) => point.isTopLevel || frontierIds.has(point.id))
-      .sort((a, b) => Number(b.isTopLevel) - Number(a.isTopLevel) || b.index - a.index)
-      .slice(0, 60)
-    const fontSize = props.points.length > 120 ? 8 : props.points.length > 60 ? 8.5 : 9.5
+    // 每个点都要有标签（模型名 + 思考等级）：先按分数从高到低排，逐个找位置。
+    const rows = [...props.points].sort((a, b) => b.index - a.index)
+    // 点越多字号越小，保证尽量多的标签能放下
+    const fontSize = props.points.length > 120 ? 8.5 : props.points.length > 60 ? 9.5 : 10.5
 
     for (const point of rows) {
       if (hoveredModel.value && point.modelId !== hoveredModel.value) continue
       const px = chart.scales.x.getPixelForValue(xOf(point, props.metric))
       const py = chart.scales.y.getPixelForValue(point.index)
       ctx.font = fontSize + 'px Inter, "PingFang SC", "Microsoft YaHei", sans-serif'
-      const siteTag = point.isSite ? ' (本站' + (point.level === 'default' ? '' : ' ' + point.level) + ')' : ''
-      const text = point.modelName + (siteTag || (point.level !== 'default' ? ' (' + point.level + ')' : ''))
+      const levelTag = point.level === 'default' ? '' : ' (' + point.level + ')'
+      const text = point.modelName + (point.isSite ? ' 本站' + levelTag : levelTag)
       const width = ctx.measureText(text).width
 
-      // 八个候选位置：左右上下 + 四个斜上方，逐个试，实在放不下就不标。
-      const left = { dx: -width - 6, dy: 0, align: 'left' as const }
-      const right = { dx: 6, dy: 0, align: 'left' as const }
-      const above = { dx: -width / 2, dy: -10, align: 'center' as const }
-      const below = { dx: -width / 2, dy: 10, align: 'center' as const }
-      const aboveLeft = { dx: -width - 6, dy: -10, align: 'left' as const }
-      const aboveRight = { dx: 6, dy: -10, align: 'left' as const }
-      const belowLeft = { dx: -width - 6, dy: 10, align: 'left' as const }
-      const belowRight = { dx: 6, dy: 10, align: 'left' as const }
-      const candidates = point.isSite
-        ? [left, aboveLeft, belowLeft, above, below, right, aboveRight, belowRight]
-        : [right, aboveRight, belowRight, above, below, left, aboveLeft, belowLeft]
+      // 候选位置分三圈（近 / 中 / 远），每圈八个方向，一共 24 个位置轮流试
+      const ring = (radius: number) => {
+        const near = Math.round(radius)
+        const left = { dx: -width - near, dy: 0, align: 'left' as const }
+        const right = { dx: near, dy: 0, align: 'left' as const }
+        const above = { dx: -width / 2, dy: -near, align: 'center' as const }
+        const below = { dx: -width / 2, dy: near, align: 'center' as const }
+        const aboveLeft = { dx: -width - near, dy: -near, align: 'left' as const }
+        const aboveRight = { dx: near, dy: -near, align: 'left' as const }
+        const belowLeft = { dx: -width - near, dy: near, align: 'left' as const }
+        const belowRight = { dx: near, dy: near, align: 'left' as const }
+        return point.isSite
+          ? [left, aboveLeft, belowLeft, above, below, right, aboveRight, belowRight]
+          : [right, aboveRight, belowRight, above, below, left, aboveLeft, belowLeft]
+      }
+      const candidates = [...ring(11), ...ring(22), ...ring(34)]
 
+      const draw = (candidate: (typeof candidates)[number], alpha: number) => {
+        ctx.globalAlpha = alpha
+        ctx.textBaseline = 'middle'
+        ctx.textAlign = candidate.align
+        ctx.lineWidth = 3
+        ctx.strokeStyle = isDark.value ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.94)'
+        ctx.lineJoin = 'round'
+        ctx.strokeText(text, px + candidate.dx, py + candidate.dy)
+        // 文字颜色跟点一致
+        ctx.fillStyle = creatorColor(point.creator, isDark.value)
+        ctx.fillText(text, px + candidate.dx, py + candidate.dy)
+        ctx.globalAlpha = 1
+      }
+
+      let drawn = false
       for (const candidate of candidates) {
-        // 四周各留 4px，连描边一起算进去，避免视觉上贴着或压住
         const rect = {
           x1: px + candidate.dx - 4,
           y1: py + candidate.dy - fontSize - 2,
@@ -357,23 +404,28 @@ const labelPlugin: Plugin<'scatter'> = {
         if (rect.x1 < chart.chartArea.left - 4 || rect.x2 > chart.chartArea.right + 4) continue
         if (overlaps(rect)) continue
         placed.push(rect)
-        // 先描一圈底色再填字：点密的时候标签互相压着也能看清
-        ctx.textBaseline = 'middle'
-        ctx.textAlign = candidate.align
-        ctx.lineWidth = 3
-        ctx.strokeStyle = isDark.value ? 'rgba(15,23,42,0.9)' : 'rgba(255,255,255,0.92)'
-        ctx.lineJoin = 'round'
-        ctx.strokeText(text, px + candidate.dx, py + candidate.dy)
-        ctx.fillStyle = colors.value.text
-        ctx.fillText(text, px + candidate.dx, py + candidate.dy)
+        draw(candidate, 1)
+        drawn = true
         break
+      }
+
+      // 实在挤不下也要标出来（宁可淡一点，也不漏点）
+      if (!drawn) {
+        const fallback = candidates[0]!
+        placed.push({
+          x1: px + fallback.dx - 4,
+          y1: py + fallback.dy - fontSize - 2,
+          x2: px + fallback.dx + width + 4,
+          y2: py + fallback.dy + 4
+        })
+        draw(fallback, 0.55)
       }
     }
     ctx.restore()
   }
 }
 
-const chartPlugins: Plugin<'scatter'>[] = [quadrantPlugin, frontierPlugin, labelPlugin]
+const chartPlugins: Plugin<'scatter'>[] = [quadrantPlugin, familyLinePlugin, frontierPlugin, labelPlugin]
 
 const chartOptions = computed<ChartOptions<'scatter'>>(() => {
   const { min, max } = bounds.value
