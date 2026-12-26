@@ -2,7 +2,6 @@ export default {
   dashboard: {
     title: '仪表盘',
     subtitle: '余额、用量趋势与最近调用一目了然',
-    topUp: '充值',
     welcomeMessage: '欢迎回来！这是您账户的概览。',
     balance: '余额',
     apiKeys: 'API 密钥',
