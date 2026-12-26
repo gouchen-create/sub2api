@@ -1,6 +1,7 @@
 export default {
   dashboard: {
     title: 'Dashboard',
+    subtitle: 'Balance, usage trend and recent calls at a glance',
     welcomeMessage: "Welcome back! Here's an overview of your account.",
     balance: 'Balance',
     apiKeys: 'API Keys',
