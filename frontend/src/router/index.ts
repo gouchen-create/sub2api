@@ -277,6 +277,13 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'availableChannels.description'
     }
   },
+  // 设计对照（临时）：三种仪表盘视觉方向，供选型后再全站铺开。
+  {
+    path: '/design-lab/:variant',
+    name: 'DesignLab',
+    component: () => import('@/views/DesignLabView.vue'),
+    meta: { requiresAuth: true, title: 'Design Lab' }
+  },
   // 模型体检：指纹检测 + 基础体检，用调用者自己的 Key 打本平台网关。
   {
     path: '/model-doctor',
