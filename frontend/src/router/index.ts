@@ -277,6 +277,13 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'availableChannels.description'
     }
   },
+  // 方案对照（临时）：三种「中转站」整站视觉方案，选型后再落地。
+  {
+    path: '/mock/:variant',
+    name: 'MockupLab',
+    component: () => import('@/views/MockupLabView.vue'),
+    meta: { requiresAuth: false, title: 'Mockup Lab' }
+  },
   // 设计对照（临时）：三种仪表盘视觉方向，供选型后再全站铺开。
   {
     path: '/design-lab/:variant',
