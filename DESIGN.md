@@ -11,6 +11,27 @@ The UI must read as **operational, calm, and trustworthy**: dense where data liv
 Reference posture (benchmark tier): Stripe Dashboard (data density + restraint), Linear (typography
 rhythm, keyboard-first), Cloudflare (status semantics for infrastructure).
 
+## 1.1 Chosen direction — Editorial console (方案 C)
+
+Selected by the owner from three mockups. Paper-toned surfaces, a serif display face for page
+titles and headline numbers, hairline rules instead of card shadows, one blue accent for actions.
+
+| Token | Value |
+| --- | --- |
+| Page background | `#faf8f4` (paper) |
+| Surface | `#ffffff` (cards only when data density demands it) |
+| Hairline | `#e2ddd3` |
+| Ink | `#1a1714` |
+| Ink muted | `#6b6358` |
+| Accent | `#3875f6` (logo blue) — actions and links only, never large fills |
+| Display face | `Georgia, "Songti SC", "Noto Serif SC", serif` |
+| Text face | `system-ui, "PingFang SC", "Noto Sans SC", sans-serif` |
+| Radius | 4px (inputs/buttons), 6px (containers) — no pill chrome outside tags |
+| Shadow | none; separation comes from 1px hairlines |
+
+Rules: page titles and headline figures are serif; running text and controls are sans; uppercase
+11px by 0.16em letter-spacing for section eyebrow labels; numbers always tabular.
+
 ## 2. Typography
 
 | Lane | Size / weight | Use |

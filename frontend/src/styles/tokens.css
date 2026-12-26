@@ -4,28 +4,29 @@
  */
 :root {
   --surface: #ffffff;
-  --surface-sunken: #f8fafc;
-  --border: #e5e7eb;
-  --text-strong: #111827;
-  --text: #374151;
-  --text-muted: #6b7280;
+  --surface-sunken: #faf8f4;
+  --border: #e2ddd3;
+  --text-strong: #1a1714;
+  --text: #2f2a24;
+  --text-muted: #6b6358;
   --brand: #3875f6;
   --brand-soft: rgba(56, 117, 246, 0.1);
   --success: #059669;
   --warning: #d97706;
   --danger: #dc2626;
-  --radius-input: 8px;
-  --radius-card: 12px;
-  --shadow-float: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --radius-input: 4px;
+  --radius-card: 6px;
+  --shadow-float: 0 8px 24px rgba(26, 23, 20, 0.08);
+  --font-display: Georgia, 'Songti SC', 'Noto Serif SC', serif;
 }
 
 .dark {
   --surface: #0f1517;
-  --surface-sunken: #0b1012;
-  --border: #243036;
-  --text-strong: #f3f4f6;
-  --text: #d1d5db;
-  --text-muted: #8b96a0;
+  --surface-sunken: #100e0c;
+  --border: #2c2723;
+  --text-strong: #f5f1ea;
+  --text: #ded7cc;
+  --text-muted: #a89f92;
   --brand: #7ea5ff;
   --brand-soft: rgba(126, 165, 255, 0.16);
   --success: #34d399;

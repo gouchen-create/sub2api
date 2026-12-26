@@ -62,6 +62,8 @@ export default {
           'Microsoft YaHei',
           'sans-serif'
         ],
+        // 方案 C（编辑感）：标题与数字用衬线，正文用无衬线
+        serif: ['Georgia', 'Songti SC', 'Noto Serif SC', 'Times New Roman', 'serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
       },
       boxShadow: {

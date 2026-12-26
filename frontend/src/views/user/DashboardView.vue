@@ -1,24 +1,31 @@
 <template>
   <AppLayout>
-    <AppPage class="space-y-4">
-      <PageHeader :title="t('nav.dashboard')" :description="t('dashboard.subtitle')" />
+    <div class="min-h-full bg-[var(--surface-sunken)]">
+      <div class="mx-auto w-full max-w-[1180px] px-6 py-7">
+      <header class="flex items-end justify-between border-b border-[var(--border)] pb-5">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.22em] text-[var(--text-muted)]">Chenshu Console</p>
+          <h1 class="mt-2 font-serif text-[34px] leading-none tracking-[-0.01em] text-[var(--text-strong)]">{{ t('nav.dashboard') }}</h1>
+        </div>
+        <p class="pb-1 text-[12px] text-[var(--text-muted)]">{{ t('dashboard.subtitle') }}</p>
+      </header>
       <div v-if="loading" class="flex items-center justify-center py-12"><LoadingSpinner /></div>
-      <template v-else-if="stats">
+      <div v-else-if="stats" class="mt-6 space-y-5">
         <UserDashboardStats :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="platformQuotas" />
         <UserDashboardCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :trend="trendData" :models="modelStats" @dateRangeChange="loadCharts" @granularityChange="loadCharts" @refresh="refreshAll" />
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div class="lg:col-span-2"><UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" /></div>
           <div class="lg:col-span-1"><UserDashboardQuickActions /></div>
         </div>
-      </template>
-    </AppPage>
+      </div>
+      </div>
+    </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'; import { useAuthStore } from '@/stores/auth'; import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
 import AppLayout from '@/components/layout/AppLayout.vue'; import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import AppPage from '@/components/ui/AppPage.vue'; import PageHeader from '@/components/ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'; import UserDashboardCharts from '@/components/user/dashboard/UserDashboardCharts.vue'
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'; import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
