@@ -370,8 +370,8 @@ const historyChart = computed(() => {
       {
         label: t('modelDoctor.history.trendLabel'),
         data: rows.map((item) => (item.probability === null ? null : Number((item.probability * 100).toFixed(1)))),
-        borderColor: '#0d9488',
-        backgroundColor: 'rgba(13,148,136,0.15)',
+        borderColor: '#3875f6',
+        backgroundColor: 'rgba(56,117,246,0.15)',
         fill: true,
         tension: 0.3,
         pointRadius: 3

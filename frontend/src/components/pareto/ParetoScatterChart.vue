@@ -107,7 +107,7 @@ const colors = computed(() => ({
   familyLine: isDark.value ? 'rgba(226,232,240,0.18)' : 'rgba(17,24,39,0.14)',
   familyLineActive: isDark.value ? 'rgba(45,212,191,0.85)' : 'rgba(17,24,39,0.6)',
   frontierOfficial: isDark.value ? 'rgba(203,213,225,0.9)' : 'rgba(55,65,81,0.85)',
-  frontierSite: '#14b8a6'
+  frontierSite: '#3875f6'
 }))
 
 const yMax = computed(() => {

@@ -26,8 +26,9 @@ Rules: no more than three sizes in one card; never center long text; numbers alw
 
 ## 3. Color
 
-Brand is **teal** (already in `tailwind.config`: 500 = #14b8a6, 600 = #0d9488). Keep it; do not
-introduce cobalt. Semantic tokens only — components never reach for raw palette values.
+Brand is the **logo blue** sampled from `frontend/public/logo.svg`: 500 = #3875F6, 600 = #2560E5.
+The rest of the logo palette (#A5BFFF, #39D9E7, #79F4BD) is used only for data accents, not chrome.
+Semantic tokens only — components never reach for raw palette values.
 
 | Token | Light | Dark | Meaning |
 | --- | --- | --- | --- |
@@ -37,7 +38,7 @@ introduce cobalt. Semantic tokens only — components never reach for raw palett
 | `--text-strong` | #111827 | #f3f4f6 | titles, values |
 | `--text` | #374151 | #d1d5db | body |
 | `--text-muted` | #6b7280 | #8b96a0 | meta, labels |
-| `--brand` | #0d9488 | #2dd4bf | primary action, active nav |
+| `--brand` | #3875f6 | #7ea5ff | primary action, active nav |
 | `--success` | #059669 | #34d399 | pass, enabled |
 | `--warning` | #d97706 | #fbbf24 | degraded, quota low |
 | `--danger` | #dc2626 | #f87171 | fail, destructive |
@@ -49,7 +50,8 @@ Status is never color-only: pair the color with a word (通过 / 警告 / 失败
 - Spacing scale 4/8/12/16/20/24/32; card padding 20px; page gutter 24px (16px under 768px).
 - Radius: inputs and buttons 8px, cards 12px, pills 999px. Never mix 6px and 14px on one surface.
 - Elevation: one shadow token for floating layers only. Cards use a hairline border, not a shadow.
-- Density: table rows 40px, form rows 44px. No card taller than the viewport unless it holds a chart.
+- Density: **compact console** — table rows 36px, form rows 40px, card padding 16px (20px on ≥1280px),
+  body 13px, meta 12px. No card taller than the viewport unless it holds a chart.
 
 ## 5. Layout grammar
 
