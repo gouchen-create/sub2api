@@ -1,16 +1,15 @@
 <template>
   <AppLayout>
-    <div class="space-y-5">
-      <header class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('modelDoctor.subtitle') }}</p>
-        </div>
-        <p v-if="bankBuiltAt" class="text-[11px] text-gray-400 dark:text-dark-500">
-          {{ t('modelDoctor.fingerprint.bank', { time: bankBuiltAt }) }}
-        </p>
-      </header>
+    <AppPage class="space-y-4">
+      <PageHeader :title="t('modelDoctor.title')" :description="t('modelDoctor.subtitle')">
+        <template #actions>
+          <span v-if="bankBuiltAt" class="text-[11px] text-[var(--text-muted)]">
+            {{ t('modelDoctor.fingerprint.bank', { time: bankBuiltAt }) }}
+          </span>
+        </template>
+      </PageHeader>
 
-      <div class="grid gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900 md:grid-cols-[1fr_1fr_auto] md:items-end">
+      <AppCard class="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
         <div>
           <label class="text-xs font-medium text-gray-700 dark:text-dark-200">{{ t('modelDoctor.model') }}</label>
           <select v-model="model" class="input mt-1 w-full">
@@ -42,10 +41,10 @@
             {{ t('modelDoctor.manageKey') }}
           </RouterLink>
         </div>
-      </div>
+      </AppCard>
       <p class="-mt-3 text-[11px] text-gray-500 dark:text-dark-400">{{ t('modelDoctor.apiKeyHint') }}</p>
 
-      <div class="inline-flex rounded-full border border-gray-200 p-0.5 text-xs dark:border-dark-700">
+      <div class="inline-flex max-w-full flex-wrap gap-1 rounded-full border border-gray-200 p-0.5 text-xs dark:border-dark-700">
         <button
           v-for="tab in tabs"
           :key="tab.value"
@@ -62,13 +61,13 @@
 
       <!-- 指纹检测 -->
       <section v-show="activeTab === 'fingerprint'" class="space-y-4">
-        <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="max-w-3xl text-xs text-gray-500 dark:text-dark-400">{{ t('modelDoctor.fingerprint.desc') }}</p>
-            <button type="button" class="btn btn-primary btn-sm" :disabled="fingerprinting || !canRun" @click="startFingerprint">
+        <AppCard>
+          <template #actions>
+            <AppButton :disabled="!canRun" :loading="fingerprinting" @click="startFingerprint">
               {{ fingerprinting ? t('modelDoctor.fingerprint.running') : t('modelDoctor.fingerprint.run') }}
-            </button>
-          </div>
+            </AppButton>
+          </template>
+          <p class="max-w-3xl text-xs text-[var(--text-muted)]">{{ t('modelDoctor.fingerprint.desc') }}</p>
 
           <div v-if="fingerprint" class="mt-4 space-y-4">
             <div class="grid gap-3 sm:grid-cols-3">
@@ -88,7 +87,7 @@
               </div>
             </div>
 
-            <div v-if="fingerprint.candidates.length">
+            <div v-if="fingerprint.candidates.length" class="overflow-x-auto">
               <p class="mb-1.5 text-xs font-medium text-gray-700 dark:text-dark-200">{{ t('modelDoctor.fingerprint.candidates') }}</p>
               <table class="w-full text-xs">
                 <thead class="text-[11px] text-gray-400 dark:text-dark-500">
@@ -108,7 +107,7 @@
               </table>
             </div>
 
-            <div>
+            <div class="overflow-x-auto">
               <p class="mb-1.5 text-xs font-medium text-gray-700 dark:text-dark-200">{{ t('modelDoctor.fingerprint.samples') }}</p>
               <table class="w-full text-xs">
                 <thead class="text-[11px] text-gray-400 dark:text-dark-500">
@@ -139,7 +138,7 @@
               <p class="mt-1 text-[11px] leading-relaxed text-gray-500 dark:text-dark-400">{{ step.desc }}</p>
             </div>
           </div>
-        </div>
+        </AppCard>
       </section>
 
       <!-- 基础体检 -->
@@ -285,7 +284,7 @@
           <p v-else class="mt-6 text-center text-xs text-gray-400 dark:text-dark-500">{{ t('modelDoctor.tasks.empty') }}</p>
         </div>
       </section>
-    </div>
+    </AppPage>
   </AppLayout>
 </template>
 
@@ -293,6 +292,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import AppPage from '@/components/ui/AppPage.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import AppCard from '@/components/ui/AppCard.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import { getModelPlaza } from '@/api/modelPlaza'
 import { list as listApiKeys } from '@/api/keys'
 import type { ApiKey } from '@/types'
