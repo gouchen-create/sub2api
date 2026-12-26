@@ -1,0 +1,35 @@
+/*
+ * 设计令牌（语义层）：组件只允许引用这些变量，不要直接抓 Tailwind 调色板。
+ * 与 DESIGN.md 的第 3 节一一对应；改主题只改这里。
+ */
+:root {
+  --surface: #ffffff;
+  --surface-sunken: #f8fafc;
+  --border: #e5e7eb;
+  --text-strong: #111827;
+  --text: #374151;
+  --text-muted: #6b7280;
+  --brand: #0d9488;
+  --brand-soft: rgba(13, 148, 136, 0.1);
+  --success: #059669;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --radius-input: 8px;
+  --radius-card: 12px;
+  --shadow-float: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.dark {
+  --surface: #0f1517;
+  --surface-sunken: #0b1012;
+  --border: #243036;
+  --text-strong: #f3f4f6;
+  --text: #d1d5db;
+  --text-muted: #8b96a0;
+  --brand: #2dd4bf;
+  --brand-soft: rgba(45, 212, 191, 0.14);
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
