@@ -778,3 +778,88 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+/* ============================================================
+ * 方案 C · 编辑感 —— 全局外壳（侧边栏 / 顶栏 / 卡片）
+ * 通过覆盖既有类实现整站视觉切换，页面内部结构与逻辑不动。
+ * ============================================================ */
+:root {
+  --paper: #faf8f4;
+  --hair: #e2ddd3;
+  --ink: #1a1714;
+  --ink-soft: #6b6358;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* 卡片：白底 + 发丝线，去掉阴影与 12px 大圆角 */
+.card {
+  background: #ffffff;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+/* 侧边栏：纸感底、发丝线右边、无阴影 */
+.sidebar {
+  background: var(--paper);
+  border-right: 1px solid var(--hair);
+  box-shadow: none;
+}
+
+.sidebar-logo {
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.sidebar-brand-title {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.sidebar-section-title {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.sidebar-link {
+  border-radius: 4px;
+  color: var(--ink-soft);
+}
+
+.sidebar-link:hover {
+  background: rgba(26, 23, 20, 0.05);
+  color: var(--ink);
+}
+
+.sidebar-link-active {
+  position: relative;
+  background: rgba(56, 117, 246, 0.08);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.sidebar-link-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: #3875f6;
+}
+
+/* 顶栏：纸感 + 下方发丝线 */
+.app-header,
+header.sticky {
+  background: var(--paper);
+  border-bottom: 1px solid var(--hair);
+  backdrop-filter: none;
+}
